@@ -1,0 +1,65 @@
+from collections.abc import Generator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from datahort.config import Settings, get_settings
+from datahort.database import Base, get_db
+from datahort.main import create_app
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> Generator[TestClient]:
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    testing_session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    Base.metadata.create_all(engine)
+    settings = Settings(
+        database_url="sqlite://",
+        file_storage_path=tmp_path / "files",
+        max_upload_bytes=1024 * 1024,
+        cors_origins=[],
+    )
+
+    def override_db() -> Generator[Session]:
+        with testing_session() as session:
+            yield session
+
+    app = create_app()
+    app.dependency_overrides[get_db] = override_db
+    app.dependency_overrides[get_settings] = lambda: settings
+    with TestClient(app) as test_client:
+        yield test_client
+
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+
+
+@pytest.fixture
+def headers() -> dict[str, str]:
+    return {"X-Datahort-User": "jonas", "X-Datahort-App": "todo"}
+
+
+@pytest.fixture
+def app_id(client: TestClient, headers: dict[str, str]) -> str:
+    response = client.post("/api/v1/apps", headers=headers, json={"slug": "todo", "name": "Todo"})
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+@pytest.fixture
+def collection_id(client: TestClient, headers: dict[str, str], app_id: str) -> str:
+    response = client.post(
+        f"/api/v1/apps/{app_id}/collections",
+        headers=headers,
+        json={"name": "tasks"},
+    )
+    assert response.status_code == 201
+    return response.json()["id"]

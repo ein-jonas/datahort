@@ -1,0 +1,42 @@
+name: datahort
+
+services:
+  database:
+    image: mariadb:11.8
+    environment:
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-datahort}
+      MARIADB_USER: ${MARIADB_USER:-datahort}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:-datahort}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-local-root-password}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - database_data:/var/lib/mysql
+
+  api:
+    build: .
+    environment:
+      DATAHORT_DATABASE_URL: ${DATAHORT_DATABASE_URL:-mysql+pymysql://datahort:datahort@database:3306/datahort}
+      DATAHORT_FILE_STORAGE_PATH: ${DATAHORT_FILE_STORAGE_PATH:-/data/files}
+      DATAHORT_MAX_UPLOAD_BYTES: ${DATAHORT_MAX_UPLOAD_BYTES:-26214400}
+      DATAHORT_CORS_ORIGINS: ${DATAHORT_CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - file_data:/data/files
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  database_data:
+  file_data:
+
