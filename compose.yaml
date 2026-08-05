@@ -2,6 +2,7 @@ name: datahort
 
 services:
   database:
+    container_name: datahort-database
     image: mariadb:11.8
     environment:
       MARIADB_DATABASE: ${MARIADB_DATABASE:-datahort}
@@ -17,6 +18,7 @@ services:
       - database_data:/var/lib/mysql
 
   api:
+    container_name: datahort-api
     build: .
     environment:
       DATAHORT_DATABASE_URL: ${DATAHORT_DATABASE_URL:-mysql+pymysql://datahort:datahort@database:3306/datahort}
@@ -39,4 +41,3 @@ services:
 volumes:
   database_data:
   file_data:
-
