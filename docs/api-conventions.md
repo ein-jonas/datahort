@@ -23,11 +23,11 @@ Ausnahmen sind der Healthcheck und die Dokumentationsendpunkte. Der Header
 simuliert ausschließlich die spätere Authentifizierung. Die App wird über die
 App-ID im URL-Pfad bestimmt.
 
-## IDs und Namen
+## IDs und Slugs
 
 - Datenbankobjekte erhalten nicht erratbare UUIDs.
-- App-Slugs und Collection-Namen bestehen aus Kleinbuchstaben, Zahlen und
-  einzelnen Bindestrichen.
+- App-, Collection- und optionale Record-Slugs sowie Typen bestehen aus
+  Kleinbuchstaben, Zahlen und einzelnen Bindestrichen.
 - Clients sollten IDs als opaque Strings behandeln und nicht zerlegen.
 
 ## HTTP-Statuscodes
@@ -46,28 +46,28 @@ App-ID im URL-Pfad bestimmt.
 ## PATCH-Verhalten
 
 PATCH verändert nur die auf oberster Ebene gesendeten Felder. Das JSON-Objekt
-`data` wird dabei vollständig ersetzt und nicht rekursiv zusammengeführt.
+`attributes` wird dabei vollständig ersetzt und nicht rekursiv zusammengeführt.
 
 Vorher:
 
 ```json
-{"data":{"title":"Aufgabe","completed":false,"priority":"high"}}
+{"attributes":{"title":"Aufgabe","completed":false,"priority":"high"}}
 ```
 
 PATCH:
 
 ```json
-{"data":{"completed":true}}
+{"attributes":{"completed":true}}
 ```
 
 Nachher:
 
 ```json
-{"data":{"completed":true}}
+{"attributes":{"completed":true}}
 ```
 
 Ein Client muss deshalb vor einer Teiländerung den bisherigen Inhalt laden und
-das vollständige neue `data`-Objekt senden.
+das vollständige neue `attributes`-Objekt senden.
 
 ## Löschen
 
@@ -83,7 +83,7 @@ sortiert. Unterstützte Filter:
 
 ```text
 type
-key
+slug
 visibility
 updated_after
 limit (1 bis 100)

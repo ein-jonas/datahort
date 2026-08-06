@@ -84,14 +84,15 @@ Eine App kann mehrere Sammlungen besitzen, beispielsweise `tasks`, `projects`
 und `system`.
 
 ```text
-id              UUID/ULID, Primärschlüssel
+id              UUID, Primärschlüssel
 app_id          Fremdschlüssel auf apps
-name            technischer Name
-schema_data     optionales JSON-Schema für spätere Validierung
+slug            lesbarer, innerhalb der App eindeutiger URL-Name
+type            fachliche Art, z. B. board
+attributes      freies JSON für Collection-Metadaten
 created_at      UTC-Zeitstempel
 updated_at      UTC-Zeitstempel
 
-UNIQUE(app_id, name)
+UNIQUE(app_id, slug)
 ```
 
 ### records
@@ -101,8 +102,8 @@ id              UUID/ULID, Primärschlüssel
 owner_id        vorerst frei gesetzte Test-ID
 collection_id   Fremdschlüssel auf collections
 type            z. B. task, note, event, config
-key             optionaler stabiler Schlüssel, z. B. settings
-data            JSON
+slug            optionaler, innerhalb der Collection eindeutiger URL-Name
+attributes      freies JSON
 visibility      private | shared | public
 created_at      UTC-Zeitstempel
 updated_at      UTC-Zeitstempel
@@ -114,10 +115,10 @@ Wichtige Indizes:
 ```text
 (owner_id, collection_id, type)
 (collection_id, updated_at)
-(owner_id, key)
+UNIQUE(collection_id, slug)
 ```
 
-Fachliche Inhalte bleiben in `data`. Häufige Filter- und Sicherheitsfelder
+Fachliche Inhalte bleiben in `attributes`. Häufige Filter- und Sicherheitsfelder
 liegen als echte Spalten vor. Dadurch muss Datahort weder pro App Tabellen
 erzeugen noch anwendungsspezifische Migrationen ausführen.
 
@@ -182,16 +183,16 @@ DELETE /apps/{app_id}
 ```http
 POST   /apps/{app_id}/collections
 GET    /apps/{app_id}/collections
-GET    /apps/{app_id}/collections/{collection_name}
-PATCH  /apps/{app_id}/collections/{collection_name}
-DELETE /apps/{app_id}/collections/{collection_name}
+GET    /apps/{app_id}/collections/{collection_slug}
+PATCH  /apps/{app_id}/collections/{collection_slug}
+DELETE /apps/{app_id}/collections/{collection_slug}
 ```
 
 ### Records
 
 ```http
-POST   /apps/{app_id}/collections/{collection_name}/records
-GET    /apps/{app_id}/collections/{collection_name}/records
+POST   /apps/{app_id}/collections/{collection_slug}/records
+GET    /apps/{app_id}/collections/{collection_slug}/records
 GET    /records/{record_id}
 PATCH  /records/{record_id}
 DELETE /records/{record_id}
@@ -200,9 +201,8 @@ DELETE /records/{record_id}
 Die Listenroute unterstützt zunächst:
 
 ```text
-owner_id
 type
-key
+slug
 visibility
 updated_after
 limit
@@ -230,7 +230,7 @@ Sharing-Endpunkte
 öffentliche Links
 Import / Export
 JSON-Schema-Erzwingung
-Suche in beliebigen data-Feldern
+Suche in beliebigen attributes-Feldern
 Quoten und Rate Limits
 Hintergrundprozesse
 ```
@@ -252,13 +252,14 @@ Header, ohne dass sich Record-, File- oder Permission-Services ändern müssen.
 ## Beispiel
 
 ```http
-POST /api/v1/apps/todo/collections/tasks/records
+POST /api/v1/apps/<app_id>/collections/tasks/records
 X-Datahort-User: jonas
 Content-Type: application/json
 
 {
   "type": "task",
-  "data": {
+  "slug": "groceries",
+  "attributes": {
     "title": "Einkaufen",
     "completed": false,
     "due_at": "2026-08-10"
@@ -272,11 +273,10 @@ Antwort:
 {
   "id": "01K...",
   "owner_id": "jonas",
-  "app_id": "todo",
-  "collection": "tasks",
+  "collection_id": "01K...",
   "type": "task",
-  "key": null,
-  "data": {
+  "slug": "groceries",
+  "attributes": {
     "title": "Einkaufen",
     "completed": false,
     "due_at": "2026-08-10"

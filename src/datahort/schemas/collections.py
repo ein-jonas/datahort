@@ -7,17 +7,25 @@ from datahort.schemas.common import validate_slug
 
 
 class CollectionCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    schema_data: dict[str, Any] | None = None
+    slug: str = Field(min_length=1, max_length=100)
+    type: str = Field(min_length=1, max_length=100)
+    attributes: dict[str, Any] = Field(default_factory=dict)
 
-    @field_validator("name")
+    @field_validator("slug", "type")
     @classmethod
-    def name_is_safe(cls, value: str) -> str:
+    def identifiers_are_safe(cls, value: str) -> str:
         return validate_slug(value)
 
 
 class CollectionUpdate(BaseModel):
-    schema_data: dict[str, Any] | None = None
+    slug: str | None = Field(default=None, min_length=1, max_length=100)
+    type: str | None = Field(default=None, min_length=1, max_length=100)
+    attributes: dict[str, Any] | None = None
+
+    @field_validator("slug", "type")
+    @classmethod
+    def identifiers_are_safe(cls, value: str | None) -> str | None:
+        return validate_slug(value) if value is not None else None
 
 
 class CollectionRead(BaseModel):
@@ -25,7 +33,8 @@ class CollectionRead(BaseModel):
 
     id: str
     app_id: str
-    name: str
-    schema_data: dict[str, Any] | None
+    slug: str
+    type: str
+    attributes: dict[str, Any]
     created_at: datetime
     updated_at: datetime

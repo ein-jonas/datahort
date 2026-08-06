@@ -19,13 +19,13 @@ def require_app(db: Session, identity: DevelopmentIdentity, app_id: str) -> App:
 
 
 def require_collection(
-    db: Session, identity: DevelopmentIdentity, app_id: str, collection_name: str
+    db: Session, identity: DevelopmentIdentity, app_id: str, collection_slug: str
 ) -> Collection:
     require_app(db, identity, app_id)
     collection = db.scalar(
         select(Collection).where(
             Collection.app_id == app_id,
-            Collection.name == collection_name,
+            Collection.slug == collection_slug,
         )
     )
     if collection is None:

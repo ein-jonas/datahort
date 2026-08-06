@@ -59,7 +59,7 @@ def collection_id(client: TestClient, headers: dict[str, str], app_id: str) -> s
     response = client.post(
         f"/api/v1/apps/{app_id}/collections",
         headers=headers,
-        json={"name": "tasks"},
+        json={"slug": "tasks", "type": "task-list", "attributes": {"title": "Tasks"}},
     )
     assert response.status_code == 201
     return response.json()["id"]

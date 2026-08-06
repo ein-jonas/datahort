@@ -1,8 +1,9 @@
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from datahort.api.dependencies import DevelopmentIdentity, get_identity
@@ -18,43 +19,47 @@ Identity = Annotated[DevelopmentIdentity, Depends(get_identity)]
 
 
 @router.post(
-    "/apps/{app_id}/collections/{collection_name}/records",
+    "/apps/{app_id}/collections/{collection_slug}/records",
     response_model=RecordRead,
     status_code=status.HTTP_201_CREATED,
 )
 def create_record(
     payload: RecordCreate,
     app_id: str,
-    collection_name: str,
+    collection_slug: str,
     db: Database,
     identity: Identity,
 ) -> Record:
-    collection = require_collection(db, identity, app_id, collection_name)
+    collection = require_collection(db, identity, app_id, collection_slug)
     record = Record(
         owner_id=identity.user_id,
         collection_id=collection.id,
         **payload.model_dump(),
     )
     db.add(record)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Record slug already exists") from error
     db.refresh(record)
     return record
 
 
-@router.get("/apps/{app_id}/collections/{collection_name}/records", response_model=RecordPage)
+@router.get("/apps/{app_id}/collections/{collection_slug}/records", response_model=RecordPage)
 def list_records(
     app_id: str,
-    collection_name: str,
+    collection_slug: str,
     db: Database,
     identity: Identity,
     record_type: Annotated[str | None, Query(alias="type", max_length=100)] = None,
-    key: Annotated[str | None, Query(max_length=255)] = None,
+    slug: Annotated[str | None, Query(max_length=100)] = None,
     visibility: Visibility | None = None,
     updated_after: datetime | None = None,
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> RecordPage:
-    collection = require_collection(db, identity, app_id, collection_name)
+    collection = require_collection(db, identity, app_id, collection_slug)
     filters = [
         Record.owner_id == identity.user_id,
         Record.collection_id == collection.id,
@@ -62,8 +67,8 @@ def list_records(
     ]
     if record_type is not None:
         filters.append(Record.type == record_type)
-    if key is not None:
-        filters.append(Record.key == key)
+    if slug is not None:
+        filters.append(Record.slug == slug)
     if visibility is not None:
         filters.append(Record.visibility == visibility)
     if updated_after is not None:
@@ -107,7 +112,11 @@ def update_record(
     record = require_record(db, identity, record_id)
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(record, field, value)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Record slug already exists") from error
     db.refresh(record)
     return record
 

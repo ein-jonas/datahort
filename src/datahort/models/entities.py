@@ -68,15 +68,16 @@ class Collection(TimestampMixin, Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     app_id: Mapped[str] = mapped_column(ForeignKey("apps.id", ondelete="CASCADE"), nullable=False)
-    name: Mapped[str] = mapped_column(String(100), nullable=False)
-    schema_data: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    slug: Mapped[str] = mapped_column(String(100), nullable=False)
+    type: Mapped[str] = mapped_column(String(100), nullable=False)
+    attributes: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
 
     app: Mapped[App] = relationship(back_populates="collections")
     records: Mapped[list["Record"]] = relationship(
         back_populates="collection", cascade="all, delete-orphan"
     )
 
-    __table_args__ = (UniqueConstraint("app_id", "name", name="uq_collections_app_name"),)
+    __table_args__ = (UniqueConstraint("app_id", "slug", name="uq_collections_app_slug"),)
 
 
 class Record(TimestampMixin, Base):
@@ -88,8 +89,8 @@ class Record(TimestampMixin, Base):
         ForeignKey("collections.id", ondelete="CASCADE"), nullable=False
     )
     type: Mapped[str] = mapped_column(String(100), nullable=False)
-    key: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    data: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    slug: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    attributes: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     visibility: Mapped[Visibility] = mapped_column(
         Enum(Visibility, native_enum=False, length=20), default=Visibility.PRIVATE, nullable=False
     )
@@ -104,7 +105,7 @@ class Record(TimestampMixin, Base):
     __table_args__ = (
         Index("ix_records_owner_collection_type", "owner_id", "collection_id", "type"),
         Index("ix_records_collection_updated", "collection_id", "updated_at"),
-        Index("ix_records_owner_key", "owner_id", "key"),
+        UniqueConstraint("collection_id", "slug", name="uq_records_collection_slug"),
     )
 
 

@@ -55,23 +55,21 @@ oder `calendar`. In der aktuellen Entwicklungsphase gehört eine App zu der in
 
 ### Collection
 
-Eine Collection gruppiert gleichartige Records. Typische Namen sind `tasks`,
-`events`, `notes`, `projects` oder `system`.
-
-Eine Collection kann bereits ein `schema_data`-Objekt aufnehmen. Dieses wird
-aktuell gespeichert und zurückgegeben, aber noch nicht serverseitig erzwungen.
-Es kann deshalb als maschinenlesbare Dokumentation für eine App dienen.
+Eine Collection ist ein Einstiegspunkt und die feste Gruppierungsgrenze. Sie
+besitzt einen URL-tauglichen `slug`, einen fachlichen `type` und freie
+`attributes`. So können beispielsweise mehrere Collections vom Typ `board`
+existieren und gemeinsam als Board-Übersicht geladen werden.
 
 ### Record
 
-Ein Record enthält wenige feste Metadaten und ein flexibles `data`-Objekt:
+Ein Record enthält wenige feste Metadaten und ein flexibles `attributes`-Objekt:
 
 ```json
 {
   "type": "task",
-  "key": "buy-milk",
+  "slug": "buy-milk",
   "visibility": "private",
-  "data": {
+  "attributes": {
     "title": "Milch kaufen",
     "completed": false
   }
@@ -79,7 +77,8 @@ Ein Record enthält wenige feste Metadaten und ein flexibles `data`-Objekt:
 ```
 
 Feste Spalten ermöglichen Isolation, Filterung und Lifecycle-Verwaltung. Alle
-anwendungsspezifischen Felder bleiben im JSON-Objekt `data`.
+anwendungsspezifischen Felder bleiben im JSON-Objekt `attributes`. Ein Slug ist
+optional; die von der API erzeugte ID bleibt die technische Identität.
 
 ### File
 

@@ -56,16 +56,9 @@ curl -X POST http://localhost:8000/api/v1/apps/<app_id>/collections \
   -H 'Content-Type: application/json' \
   -H 'X-Datahort-User: jonas' \
   -d '{
-    "name": "tasks",
-    "schema_data": {
-      "type": "object",
-      "required": ["title", "completed"],
-      "properties": {
-        "title": {"type": "string"},
-        "completed": {"type": "boolean"},
-        "due_at": {"type": ["string", "null"], "format": "date-time"}
-      }
-    }
+    "slug": "tasks",
+    "type": "task-list",
+    "attributes": {"name": "Aufgaben"}
   }'
 ```
 
@@ -75,15 +68,15 @@ curl -X POST http://localhost:8000/api/v1/apps/<app_id>/collections \
 curl -X POST http://localhost:8000/api/v1/apps/<app_id>/collections \
   -H 'Content-Type: application/json' \
   -H 'X-Datahort-User: jonas' \
-  -d '{"name":"system"}'
+  -d '{"slug":"system","type":"configuration"}'
 ```
 
-`schema_data` dokumentiert das erwartete Record-JSON. In Version 0.1 wird es
-noch nicht zur serverseitigen Validierung verwendet.
+`attributes` enthält freie Metadaten der Collection. `slug` und `type` sind
+dagegen feste, URL-taugliche Strukturfelder.
 
 ## 5. Konfiguration speichern
 
-Konfigurationen sind normale Records. Ein stabiler `key` verhindert, dass eine
+Konfigurationen sind normale Records. Ein stabiler `slug` verhindert, dass eine
 App den Datensatz anhand seiner zufälligen ID kennen muss.
 
 ```bash
@@ -92,8 +85,8 @@ curl -X POST http://localhost:8000/api/v1/apps/<app_id>/collections/system/recor
   -H 'X-Datahort-User: jonas' \
   -d '{
     "type": "config",
-    "key": "settings",
-    "data": {
+    "slug": "settings",
+    "attributes": {
       "default_view": "today",
       "show_completed": false
     }
@@ -103,7 +96,7 @@ curl -X POST http://localhost:8000/api/v1/apps/<app_id>/collections/system/recor
 Abrufen lässt sie sich über die Listenroute:
 
 ```bash
-curl 'http://localhost:8000/api/v1/apps/<app_id>/collections/system/records?type=config&key=settings' \
+curl 'http://localhost:8000/api/v1/apps/<app_id>/collections/system/records?type=config&slug=settings' \
   -H 'X-Datahort-User: jonas' \
 ```
 
@@ -115,7 +108,7 @@ curl -X POST http://localhost:8000/api/v1/apps/<app_id>/collections/tasks/record
   -H 'X-Datahort-User: jonas' \
   -d '{
     "type": "task",
-    "data": {
+    "attributes": {
       "title": "Datahort ausprobieren",
       "completed": false,
       "due_at": "2026-08-10T18:00:00+02:00"
@@ -124,14 +117,14 @@ curl -X POST http://localhost:8000/api/v1/apps/<app_id>/collections/tasks/record
 ```
 
 Eine Aktualisierung ersetzt nur die im PATCH-Body genannten äußeren Felder.
-Wird `data` gesendet, ersetzt es das bisherige `data`-Objekt vollständig:
+Wird `attributes` gesendet, ersetzt es das bisherige `attributes`-Objekt vollständig:
 
 ```bash
 curl -X PATCH http://localhost:8000/api/v1/records/<record_id> \
   -H 'Content-Type: application/json' \
   -H 'X-Datahort-User: jonas' \
   -d '{
-    "data": {
+    "attributes": {
       "title": "Datahort ausprobieren",
       "completed": true,
       "due_at": "2026-08-10T18:00:00+02:00"

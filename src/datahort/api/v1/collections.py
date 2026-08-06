@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -33,40 +33,52 @@ def create_collection(
 
 
 @router.get("", response_model=list[CollectionRead])
-def list_collections(app_id: str, db: Database, identity: Identity) -> list[Collection]:
+def list_collections(
+    app_id: str,
+    db: Database,
+    identity: Identity,
+    collection_type: Annotated[str | None, Query(alias="type", max_length=100)] = None,
+) -> list[Collection]:
     require_app(db, identity, app_id)
-    return list(
-        db.scalars(select(Collection).where(Collection.app_id == app_id).order_by(Collection.name))
-    )
+    query = select(Collection).where(Collection.app_id == app_id)
+    if collection_type is not None:
+        query = query.where(Collection.type == collection_type)
+    return list(db.scalars(query.order_by(Collection.slug)))
 
 
-@router.get("/{collection_name}", response_model=CollectionRead)
+@router.get("/{collection_slug}", response_model=CollectionRead)
 def get_collection(
-    collection_name: str, app_id: str, db: Database, identity: Identity
+    collection_slug: str, app_id: str, db: Database, identity: Identity
 ) -> Collection:
-    return require_collection(db, identity, app_id, collection_name)
+    return require_collection(db, identity, app_id, collection_slug)
 
 
-@router.patch("/{collection_name}", response_model=CollectionRead)
+@router.patch("/{collection_slug}", response_model=CollectionRead)
 def update_collection(
     payload: CollectionUpdate,
-    collection_name: str,
+    collection_slug: str,
     app_id: str,
     db: Database,
     identity: Identity,
 ) -> Collection:
-    collection = require_collection(db, identity, app_id, collection_name)
-    collection.schema_data = payload.schema_data
-    db.commit()
+    collection = require_collection(db, identity, app_id, collection_slug)
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        if value is not None:
+            setattr(collection, field, value)
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Collection slug already exists") from error
     db.refresh(collection)
     return collection
 
 
-@router.delete("/{collection_name}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{collection_slug}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_collection(
-    collection_name: str, app_id: str, db: Database, identity: Identity
+    collection_slug: str, app_id: str, db: Database, identity: Identity
 ) -> Response:
-    collection = require_collection(db, identity, app_id, collection_name)
+    collection = require_collection(db, identity, app_id, collection_slug)
     db.delete(collection)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

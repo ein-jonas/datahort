@@ -1,191 +1,101 @@
 # Daten modellieren
 
-## Grundregel
+## Grundmodell
 
-Eine Datenstruktur wird nicht als neue SQL-Tabelle angelegt. Sie wird aus einer
-App, wenigen Collections und Records mit stabilen Typen aufgebaut:
-
-```text
-App          fachlicher und sicherheitsrelevanter Namensraum
-Collection   Gruppe gleichartiger Daten
-type         Record-Variante innerhalb einer Collection
-key          optionaler stabiler logischer Schlüssel
-data         anwendungsspezifischer JSON-Inhalt
-File         größere oder binäre Inhalte
-```
-
-## Was als festes Feld gespeichert wird
-
-Datahort hält nur Felder außerhalb von `data`, die fast jede Anwendung für
-Isolation, Filterung oder Lifecycle benötigt:
+Eine App besteht aus Collections und Records. Eine Collection ist ein
+Einstiegspunkt und die einzige feste Gruppierung. Records sind die einzelnen
+Einträge darin.
 
 ```text
-owner_id
-collection_id
-type
-key
-visibility
-created_at
-updated_at
-deleted_at
+App
+└── Collection (slug, type, attributes)
+    ├── Record (type, optionaler slug, attributes)
+    └── Record (type, optionaler slug, attributes)
 ```
 
-Titel, Status, Termine, Tags und sonstige App-Felder gehören in `data`.
+IDs, Eigentümer, Zuordnungen und Zeitstempel verwaltet ausschließlich die API.
+Die Anwendung schreibt ihre eigenen Inhalte in `attributes`.
 
-## Collections sinnvoll schneiden
+## Collections
 
-Eine Collection sollte eine fachlich zusammengehörige und gemeinsam gelistete
-Gruppe repräsentieren.
+Eine Collection besitzt:
 
-Gut:
+- einen innerhalb der App eindeutigen `slug` als lesbaren URL-Namen,
+- einen `type` für ihre fachliche Art,
+- freie `attributes`, etwa Name, Beschreibung oder Darstellung.
 
-```text
-todo/tasks
-todo/projects
-todo/system
-calendar/events
-notes/notes
+Beispiel für ein Board als Einstiegspunkt:
+
+```json
+{
+  "slug": "newsletter",
+  "type": "board",
+  "attributes": {
+    "name": "Newsletter"
+  }
+}
 ```
 
-Unnötig kleinteilig:
+Mehrere Collections dürfen denselben Typ haben. Dadurch liefert
+`GET /apps/{app_id}/collections?type=board` die Board-Übersicht, während der
+Slug `newsletter` direkt in einer URL verwendet werden kann.
 
-```text
-todo/open-tasks
-todo/completed-tasks
-todo/high-priority-tasks
-```
+## Records
 
-Status oder Priorität sind Eigenschaften eines Records und sollten über dessen
-`data` beziehungsweise später unterstützte Filter abgebildet werden.
-
-## Wann `type` verwendet wird
-
-`type` beschreibt die Bedeutung eines Records. Mehrere verwandte Typen können
-in derselben Collection liegen:
+Ein Record besitzt einen fachlichen `type`, einen optionalen lesbaren `slug`
+und freie `attributes`:
 
 ```json
 {
   "type": "note",
-  "data": {"title": "Idee", "content": "..."}
-}
-```
-
-```json
-{
-  "type": "markdown",
-  "data": {"title": "Dokumentation", "content": "# Überschrift"}
-}
-```
-
-Wenn zwei Typen fast nie gemeinsam gelistet oder bearbeitet werden, sind
-getrennte Collections meist klarer.
-
-## Wann `key` verwendet wird
-
-Records erhalten grundsätzlich eine zufällige `id`. `key` ist zusätzlich
-sinnvoll, wenn ein Record eine eindeutige fachliche Rolle besitzt:
-
-```text
-type=config, key=settings
-type=profile, key=default
-type=document, key=readme
-```
-
-Für gewöhnliche Aufgaben, Termine oder Notizen ist kein `key` nötig.
-
-Version 0.1 erzwingt die Eindeutigkeit eines Keys noch nicht. Eine App sollte
-deshalb beim Schreiben selbst sicherstellen, dass sie nicht mehrere
-Konfigurationen mit demselben Schlüssel anlegt.
-
-## Konfigurationen
-
-App-Konfigurationen sind normale Records in einer `system`-Collection:
-
-```json
-{
-  "type": "config",
-  "key": "settings",
-  "data": {
-    "theme": "system",
-    "start_of_week": "monday"
+  "slug": "welcome",
+  "attributes": {
+    "title": "Willkommen",
+    "detail": "...",
+    "position": {"x": 120, "y": 80}
   }
 }
 ```
 
-Nutzerbezogene Einstellungen und globale App-Definitionen sollten nicht
-vermischt werden. Später kann bei Bedarf ein eigener Record-Typ dafür ergänzt
-werden.
+Ein Record-Slug ist innerhalb seiner Collection eindeutig. Für Einträge, die
+nur über ihre API-ID angesprochen werden, kann er weggelassen werden.
 
-## Termine
+## Beziehungen und Wiederverwendung
 
-Zeitpunkte werden als ISO-8601-Strings mit Zeitzone gespeichert:
+Datahort schreibt keine feste Parent-Beziehung vor. Eine App legt Beziehungen
+in `attributes` ab, beispielsweise:
 
 ```json
 {
-  "type": "event",
-  "data": {
-    "title": "Besprechung",
-    "start_at": "2026-08-10T10:00:00+02:00",
-    "end_at": "2026-08-10T11:00:00+02:00",
-    "all_day": false
+  "type": "stack",
+  "attributes": {
+    "title": "Ideen",
+    "note_refs": ["<record_id>"]
   }
 }
 ```
 
-Die Anwendung entscheidet, welche Felder verpflichtend sind. `schema_data`
-kann diese Entscheidung dokumentieren.
+Damit kann die App selbst entscheiden, ob sie Inhalte kopiert oder nur auf
+einen Record verweist. Collections und Records behalten trotzdem ihre von der
+API geschützte Struktur.
 
-## Markdown und Dateien
+## Änderungen an `attributes`
 
-Für Markdown bestehen zwei Möglichkeiten:
+Ein PATCH ersetzt das komplette `attributes`-Objekt. Für eine Teiländerung
+lädt der Client den aktuellen Stand, verändert ihn lokal und sendet das
+vollständige Ergebnis. Datahort interpretiert oder durchsucht die enthaltenen
+Felder zunächst nicht.
 
-### Editierbarer Inhalt als Record
+## Dateien
 
-```json
-{
-  "type": "markdown",
-  "key": "readme",
-  "data": {
-    "title": "Dokumentation",
-    "content": "# Datahort\n\n![Bild](datahort-file://<file_id>)"
-  }
-}
-```
+Große oder binäre Inhalte werden als Files gespeichert. In `attributes` kann
+stabil über `datahort-file://<file_id>` darauf verwiesen werden. Der sichtbare
+Dateiname darf sich ändern, ohne dass die Referenz ungültig wird.
 
-Das ist für einen integrierten Editor geeignet. Der Markdown-Text lässt sich
-wie andere strukturierte Daten lesen und aktualisieren.
+## Bewusste Grenzen
 
-### Originaldatei als File
-
-Eine vorhandene `.md`-Datei kann unverändert als File hochgeladen werden. Das
-ist für Import, Export oder externe Bearbeitung geeignet.
-
-Eine App kann auch beides kombinieren: editierbarer Markdown-Record plus
-angehängte Bilder und Dokumente als Files.
-
-## Dateiverweise auflösen
-
-Ein Editor erkennt das Schema `datahort-file://` und lädt den Inhalt anhand der
-ID:
-
-```text
-datahort-file://<file_id>
-          |
-          v
-GET /api/v1/files/<file_id>/content
-```
-
-Der sichtbare Dateiname darf sich ändern, ohne dass die Referenz ungültig wird.
-Der `logical_path` dient der nutzerfreundlichen Navigation und einem späteren
-portablen Export.
-
-## Grenzen des generischen Modells
-
-Das Modell eignet sich für kleinere persönliche Apps, deren Hauptzugriffe über
-App, Collection, Typ und Zeit erfolgen. Es ist nicht für komplexe relationale
-Abfragen, große Wissensgraphen, Warenwirtschaft oder analytische Datenbanken
-gedacht.
-
-Wenn eine App viele serverseitige Abfragen in beliebigen JSON-Feldern benötigt,
-ist ein eigenes fachliches Backend wahrscheinlich die bessere Wahl.
-
+Das Modell optimiert auf portable, KI-generierte und persönliche Apps mit
+wenigen stabilen Regeln. Serverseitige Volltextsuche, dynamische JSON-Indizes,
+Schema-Erzeugung und automatische Parent-Bäume gehören zunächst nicht zum
+Modell. Solche Funktionen können später ergänzt werden, ohne das grundlegende
+JSON-Format vorzeitig festzulegen.
