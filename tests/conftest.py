@@ -7,9 +7,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from datahort.config import Settings, get_settings
-from datahort.database import Base, get_db
-from datahort.main import create_app
+from config import Settings, get_settings
+from database import Base, get_db
+from fastiAPI import create_app
 
 
 @pytest.fixture

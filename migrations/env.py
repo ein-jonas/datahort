@@ -3,9 +3,8 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from datahort.config import get_settings
-from datahort.database import Base
-from datahort.models import App, Collection, File, Record, RecordPermission  # noqa: F401
+from config import get_settings
+from database import Base
 
 config = context.config
 config.set_main_option("sqlalchemy.url", get_settings().database_url)

@@ -5,11 +5,11 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from datahort.api.dependencies import DevelopmentIdentity, get_identity
-from datahort.api.v1.helpers import require_app, require_collection
-from datahort.database import get_db
-from datahort.models import Collection
-from datahort.schemas.collections import CollectionCreate, CollectionRead, CollectionUpdate
+from api.dependencies import DevelopmentIdentity, get_identity
+from api.v1.helpers import require_app, require_collection
+from database import get_db
+from models.entities import Collection
+from schemas.collections import CollectionCreate, CollectionRead, CollectionUpdate
 
 router = APIRouter(prefix="/apps/{app_id}/collections", tags=["collections"])
 Database = Annotated[Session, Depends(get_db)]

@@ -2,8 +2,8 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from datahort.api.dependencies import DevelopmentIdentity
-from datahort.models import App, Collection, Record
+from api.dependencies import DevelopmentIdentity
+from models.entities import App, Collection, Record
 
 
 def require_app(db: Session, identity: DevelopmentIdentity, app_id: str) -> App:

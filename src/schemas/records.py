@@ -3,8 +3,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from datahort.models.entities import Visibility
-from datahort.schemas.common import validate_slug
+from models.entities import Visibility
+from schemas.common import validate_slug
 
 
 class RecordCreate(BaseModel):

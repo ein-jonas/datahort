@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from datahort.schemas.common import validate_slug
+from schemas.common import validate_slug
 
 
 class AppCreate(BaseModel):

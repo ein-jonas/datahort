@@ -1,8 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from datahort.api.v1.router import router as api_v1_router
-from datahort.config import get_settings
+from api.v1.router import router as api_v1_router
+from config import get_settings
 
 
 def create_app() -> FastAPI:

@@ -6,12 +6,11 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from datahort.api.dependencies import DevelopmentIdentity, get_identity
-from datahort.api.v1.helpers import require_collection, require_record
-from datahort.database import get_db
-from datahort.models import Record
-from datahort.models.entities import Visibility
-from datahort.schemas.records import RecordCreate, RecordPage, RecordRead, RecordUpdate
+from api.dependencies import DevelopmentIdentity, get_identity
+from api.v1.helpers import require_collection, require_record
+from database import get_db
+from models.entities import Visibility, Record
+from schemas.records import RecordCreate, RecordPage, RecordRead, RecordUpdate
 
 router = APIRouter(tags=["records"])
 Database = Annotated[Session, Depends(get_db)]

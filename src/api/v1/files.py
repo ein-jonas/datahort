@@ -9,13 +9,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from datahort.api.dependencies import DevelopmentIdentity, get_identity
-from datahort.api.v1.helpers import require_app, require_record
-from datahort.config import Settings, get_settings
-from datahort.database import get_db
-from datahort.models import File
-from datahort.schemas.files import FileRead
-from datahort.services.file_storage import normalize_logical_path, store_upload
+from api.dependencies import DevelopmentIdentity, get_identity
+from api.v1.helpers import require_app, require_record
+from config import Settings, get_settings
+from database import get_db
+from models.entities import File
+from schemas.files import FileRead
+from services.file_storage import normalize_logical_path, store_upload
 
 router = APIRouter(tags=["files"])
 Database = Annotated[Session, Depends(get_db)]

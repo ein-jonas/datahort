@@ -2,5 +2,5 @@
 set -eu
 
 alembic upgrade head
-exec uvicorn datahort.main:app --host 0.0.0.0 --port 8000
+exec uvicorn src/fast_api:app --host 0.0.0.0 --port 8000
 
