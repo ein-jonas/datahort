@@ -14,6 +14,8 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    ports:
+      - "127.0.0.1:${MARIADB_HOST_PORT:-3306}:3306"
     volumes:
       - database_data:/var/lib/mysql
 

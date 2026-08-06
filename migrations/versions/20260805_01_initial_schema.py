@@ -124,3 +124,7 @@ def downgrade() -> None:
     op.drop_table("collections")
     op.drop_index("ix_apps_owner_id", table_name="apps")
     op.drop_table("apps")
+
+
+if __name__ == "__main__":
+    upgrade()
