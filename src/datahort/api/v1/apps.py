@@ -18,11 +18,6 @@ Identity = Annotated[DevelopmentIdentity, Depends(get_identity)]
 
 @router.post("", response_model=AppRead, status_code=status.HTTP_201_CREATED)
 def create_app(payload: AppCreate, db: Database, identity: Identity) -> App:
-    if payload.slug != identity.app_slug:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="App slug must match X-Datahort-App",
-        )
     app = App(owner_id=identity.user_id, **payload.model_dump())
     db.add(app)
     try:
@@ -37,11 +32,7 @@ def create_app(payload: AppCreate, db: Database, identity: Identity) -> App:
 @router.get("", response_model=list[AppRead])
 def list_apps(db: Database, identity: Identity) -> list[App]:
     return list(
-        db.scalars(
-            select(App)
-            .where(App.owner_id == identity.user_id, App.slug == identity.app_slug)
-            .order_by(App.slug)
-        )
+        db.scalars(select(App).where(App.owner_id == identity.user_id).order_by(App.slug))
     )
 
 

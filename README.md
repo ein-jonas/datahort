@@ -21,7 +21,6 @@ Development requests use temporary identity headers:
 
 ```text
 X-Datahort-User: jonas
-X-Datahort-App: todo
 ```
 
 These headers are intentionally development-only and are not authentication.

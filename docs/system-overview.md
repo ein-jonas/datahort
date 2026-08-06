@@ -106,7 +106,7 @@ relativen Pfad wie `./images/diagram.png` umschreiben.
 ## Ablauf eines Requests
 
 ```text
-1. Client sendet Entwicklungsidentität und App-Slug.
+1. Client sendet die Entwicklungsidentität.
 2. FastAPI validiert Header, Pfad und JSON-Daten mit Pydantic.
 3. Die API prüft Eigentümer und App-Zuordnung.
 4. SQLAlchemy liest oder verändert MariaDB.
@@ -117,10 +117,8 @@ Die aktuelle Entwicklungsidentität:
 
 ```http
 X-Datahort-User: jonas
-X-Datahort-App: todo
 ```
 
-Sie simuliert die spätere Authentifizierungsschicht. Ein anderer Nutzer oder
-App-Slug erhält für fremde Ressourcen eine `404`-Antwort, damit deren Existenz
-nicht offengelegt wird.
-
+Sie simuliert die spätere Authentifizierungsschicht. Ein anderer Nutzer erhält
+für fremde Ressourcen eine `404`-Antwort, damit deren Existenz nicht offengelegt
+wird. Die App-Zuordnung ergibt sich aus der App-ID im URL-Pfad.

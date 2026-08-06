@@ -44,7 +44,7 @@ def client(tmp_path: Path) -> Generator[TestClient]:
 
 @pytest.fixture
 def headers() -> dict[str, str]:
-    return {"X-Datahort-User": "jonas", "X-Datahort-App": "todo"}
+    return {"X-Datahort-User": "jonas"}
 
 
 @pytest.fixture

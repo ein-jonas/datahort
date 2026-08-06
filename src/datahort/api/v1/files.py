@@ -26,12 +26,10 @@ Configuration = Annotated[Settings, Depends(get_settings)]
 def require_file(db: Session, identity: DevelopmentIdentity, file_id: str) -> File:
     file = db.scalar(
         select(File)
-        .join(File.app)
         .where(
             File.id == file_id,
             File.owner_id == identity.user_id,
             File.deleted_at.is_(None),
-            File.app.has(slug=identity.app_slug),
         )
     )
     if file is None:

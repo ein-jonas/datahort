@@ -242,7 +242,6 @@ Entwicklungs-API vorläufig zwei Header:
 
 ```http
 X-Datahort-User: jonas
-X-Datahort-App: todo
 ```
 
 Diese Header sind ausdrücklich nur ein lokaler Testmechanismus und kein
@@ -255,7 +254,6 @@ Header, ohne dass sich Record-, File- oder Permission-Services ändern müssen.
 ```http
 POST /api/v1/apps/todo/collections/tasks/records
 X-Datahort-User: jonas
-X-Datahort-App: todo
 Content-Type: application/json
 
 {

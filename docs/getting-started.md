@@ -30,10 +30,7 @@ Alle folgenden Requests verwenden:
 
 ```http
 X-Datahort-User: jonas
-X-Datahort-App: todo
 ```
-
-Der App-Header muss beim Erstellen einer App mit deren `slug` übereinstimmen.
 
 ## 3. App anlegen
 
@@ -41,7 +38,6 @@ Der App-Header muss beim Erstellen einer App mit deren `slug` übereinstimmen.
 curl -X POST http://localhost:8000/api/v1/apps \
   -H 'Content-Type: application/json' \
   -H 'X-Datahort-User: jonas' \
-  -H 'X-Datahort-App: todo' \
   -d '{
     "slug": "todo",
     "name": "Meine Todo-App"
@@ -59,7 +55,6 @@ eingesetzt.
 curl -X POST http://localhost:8000/api/v1/apps/<app_id>/collections \
   -H 'Content-Type: application/json' \
   -H 'X-Datahort-User: jonas' \
-  -H 'X-Datahort-App: todo' \
   -d '{
     "name": "tasks",
     "schema_data": {
@@ -80,7 +75,6 @@ curl -X POST http://localhost:8000/api/v1/apps/<app_id>/collections \
 curl -X POST http://localhost:8000/api/v1/apps/<app_id>/collections \
   -H 'Content-Type: application/json' \
   -H 'X-Datahort-User: jonas' \
-  -H 'X-Datahort-App: todo' \
   -d '{"name":"system"}'
 ```
 
@@ -96,7 +90,6 @@ App den Datensatz anhand seiner zufälligen ID kennen muss.
 curl -X POST http://localhost:8000/api/v1/apps/<app_id>/collections/system/records \
   -H 'Content-Type: application/json' \
   -H 'X-Datahort-User: jonas' \
-  -H 'X-Datahort-App: todo' \
   -d '{
     "type": "config",
     "key": "settings",
@@ -112,7 +105,6 @@ Abrufen lässt sie sich über die Listenroute:
 ```bash
 curl 'http://localhost:8000/api/v1/apps/<app_id>/collections/system/records?type=config&key=settings' \
   -H 'X-Datahort-User: jonas' \
-  -H 'X-Datahort-App: todo'
 ```
 
 ## 6. Aufgabe anlegen
@@ -121,7 +113,6 @@ curl 'http://localhost:8000/api/v1/apps/<app_id>/collections/system/records?type
 curl -X POST http://localhost:8000/api/v1/apps/<app_id>/collections/tasks/records \
   -H 'Content-Type: application/json' \
   -H 'X-Datahort-User: jonas' \
-  -H 'X-Datahort-App: todo' \
   -d '{
     "type": "task",
     "data": {
@@ -139,7 +130,6 @@ Wird `data` gesendet, ersetzt es das bisherige `data`-Objekt vollständig:
 curl -X PATCH http://localhost:8000/api/v1/records/<record_id> \
   -H 'Content-Type: application/json' \
   -H 'X-Datahort-User: jonas' \
-  -H 'X-Datahort-App: todo' \
   -d '{
     "data": {
       "title": "Datahort ausprobieren",
@@ -154,7 +144,6 @@ curl -X PATCH http://localhost:8000/api/v1/records/<record_id> \
 ```bash
 curl -X POST http://localhost:8000/api/v1/apps/<app_id>/files \
   -H 'X-Datahort-User: jonas' \
-  -H 'X-Datahort-App: todo' \
   -F 'logical_path=docs/README.md' \
   -F 'upload=@README.md;type=text/markdown'
 ```
@@ -176,7 +165,6 @@ Der Inhalt wird über folgenden Endpunkt geladen:
 ```bash
 curl http://localhost:8000/api/v1/files/<file_id>/content \
   -H 'X-Datahort-User: jonas' \
-  -H 'X-Datahort-App: todo'
 ```
 
 ## 8. Daten listen
@@ -184,7 +172,6 @@ curl http://localhost:8000/api/v1/files/<file_id>/content \
 ```bash
 curl 'http://localhost:8000/api/v1/apps/<app_id>/collections/tasks/records?type=task&limit=50' \
   -H 'X-Datahort-User: jonas' \
-  -H 'X-Datahort-App: todo'
 ```
 
 Eine Listenantwort besitzt immer diese Form:
@@ -198,4 +185,3 @@ Eine Listenantwort besitzt immer diese Form:
 
 Ist `next_cursor` gesetzt, wird dessen Wert beim nächsten Request als
 `cursor=<next_cursor>` übergeben.
-

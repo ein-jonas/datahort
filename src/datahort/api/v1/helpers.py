@@ -11,7 +11,6 @@ def require_app(db: Session, identity: DevelopmentIdentity, app_id: str) -> App:
         select(App).where(
             App.id == app_id,
             App.owner_id == identity.user_id,
-            App.slug == identity.app_slug,
         )
     )
     if app is None:
@@ -38,12 +37,10 @@ def require_record(db: Session, identity: DevelopmentIdentity, record_id: str) -
     record = db.scalar(
         select(Record)
         .join(Collection)
-        .join(App)
         .where(
             Record.id == record_id,
             Record.owner_id == identity.user_id,
             Record.deleted_at.is_(None),
-            App.slug == identity.app_slug,
         )
     )
     if record is None:

@@ -53,12 +53,12 @@ def test_other_user_cannot_read_record(
         json={"type": "task", "data": {"title": "Privat"}},
     )
     record_id = response.json()["id"]
-    other_headers = {"X-Datahort-User": "martina", "X-Datahort-App": "todo"}
+    other_headers = {"X-Datahort-User": "martina"}
 
     assert client.get(f"/api/v1/records/{record_id}", headers=other_headers).status_code == 404
 
 
-def test_identity_headers_are_required(client: TestClient) -> None:
+def test_identity_header_is_required(client: TestClient) -> None:
     response = client.get("/api/v1/apps")
 
     assert response.status_code == 401

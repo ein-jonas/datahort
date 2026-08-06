@@ -13,22 +13,21 @@ neue optionale Endpunkte können innerhalb von `v1` erscheinen.
 
 ## Entwicklungsheader
 
-Aktuell sind bei allen fachlichen Endpunkten zwei Header erforderlich:
+Aktuell ist bei allen fachlichen Endpunkten ein Header erforderlich:
 
 ```http
 X-Datahort-User: jonas
-X-Datahort-App: todo
 ```
 
-Ausnahmen sind der Healthcheck und die Dokumentationsendpunkte. Die Header
-simulieren ausschließlich den späteren Authentifizierungs- und App-Kontext.
+Ausnahmen sind der Healthcheck und die Dokumentationsendpunkte. Der Header
+simuliert ausschließlich die spätere Authentifizierung. Die App wird über die
+App-ID im URL-Pfad bestimmt.
 
 ## IDs und Namen
 
 - Datenbankobjekte erhalten nicht erratbare UUIDs.
 - App-Slugs und Collection-Namen bestehen aus Kleinbuchstaben, Zahlen und
   einzelnen Bindestrichen.
-- Ein App-Slug muss zum Header `X-Datahort-App` passen.
 - Clients sollten IDs als opaque Strings behandeln und nicht zerlegen.
 
 ## HTTP-Statuscodes
@@ -39,7 +38,6 @@ simulieren ausschließlich den späteren Authentifizierungs- und App-Kontext.
 | `201` | Ressource erstellt |
 | `204` | Löschen erfolgreich, kein Response-Body |
 | `401` | Entwicklungsheader fehlen |
-| `403` | Header-Kontext passt nicht zum Request |
 | `404` | Ressource existiert nicht oder gehört zu einem anderen Kontext |
 | `409` | Eindeutiger Name oder Pfad ist bereits vergeben |
 | `413` | Datei überschreitet das Upload-Limit |
@@ -131,4 +129,3 @@ Die Standardgrenze beträgt 25 MiB und kann über
 Das OpenAPI-Schema kann zur Generierung typisierter Clients verwendet werden.
 Ein generierter Client ersetzt jedoch nicht die konzeptionelle Dokumentation
 in diesem Ordner.
-
