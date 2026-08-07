@@ -7,13 +7,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.dependencies import DevelopmentIdentity, get_identity
-from api.operation_ids import use_route_name_as_operation_id
 from api.v1.helpers import require_collection, require_record
 from database import get_db
 from models.entities import Record, Visibility
 from schemas.records import RecordCreate, RecordPage, RecordRead, RecordUpdate
 
-router = APIRouter(tags=["records"], generate_unique_id_function=use_route_name_as_operation_id)
+router = APIRouter(tags=["records"])
 Database = Annotated[Session, Depends(get_db)]
 Identity = Annotated[DevelopmentIdentity, Depends(get_identity)]
 
@@ -22,6 +21,7 @@ Identity = Annotated[DevelopmentIdentity, Depends(get_identity)]
     "/apps/{app_id}/collections/{collection_slug}/records",
     response_model=RecordRead,
     status_code=status.HTTP_201_CREATED,
+    operation_id="create_record",
 )
 def create_record(
     payload: RecordCreate,
@@ -46,7 +46,11 @@ def create_record(
     return record
 
 
-@router.get("/apps/{app_id}/collections/{collection_slug}/records", response_model=RecordPage)
+@router.get(
+    "/apps/{app_id}/collections/{collection_slug}/records",
+    response_model=RecordPage,
+    operation_id="list_records",
+)
 def list_records(
     app_id: str,
     collection_slug: str,
@@ -100,12 +104,14 @@ def list_records(
     return RecordPage(items=items, next_cursor=items[-1].id if has_more else None)
 
 
-@router.get("/records/{record_id}", response_model=RecordRead)
+@router.get("/records/{record_id}", response_model=RecordRead, operation_id="get_record")
 def get_record(record_id: str, db: Database, identity: Identity) -> Record:
     return require_record(db, identity, record_id)
 
 
-@router.patch("/records/{record_id}", response_model=RecordRead)
+@router.patch(
+    "/records/{record_id}", response_model=RecordRead, operation_id="update_record"
+)
 def update_record(
     payload: RecordUpdate, record_id: str, db: Database, identity: Identity
 ) -> Record:
@@ -121,7 +127,11 @@ def update_record(
     return record
 
 
-@router.delete("/records/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/records/{record_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="delete_record",
+)
 def delete_record(record_id: str, db: Database, identity: Identity) -> Response:
     record = require_record(db, identity, record_id)
     record.deleted_at = datetime.now(UTC)

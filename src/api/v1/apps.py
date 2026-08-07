@@ -6,22 +6,19 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.dependencies import DevelopmentIdentity, get_identity
-from api.operation_ids import use_route_name_as_operation_id
 from api.v1.helpers import require_app
 from database import get_db
 from models.entities import App
 from schemas.apps import AppCreate, AppRead, AppUpdate
 
-router = APIRouter(
-    prefix="/apps",
-    tags=["apps"],
-    generate_unique_id_function=use_route_name_as_operation_id,
-)
+router = APIRouter(prefix="/apps", tags=["apps"])
 Database = Annotated[Session, Depends(get_db)]
 Identity = Annotated[DevelopmentIdentity, Depends(get_identity)]
 
 
-@router.post("", response_model=AppRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "", response_model=AppRead, status_code=status.HTTP_201_CREATED, operation_id="create_app"
+)
 def create_app(payload: AppCreate, db: Database, identity: Identity) -> App:
     app = App(owner_id=identity.user_id, **payload.model_dump())
     db.add(app)
@@ -34,19 +31,19 @@ def create_app(payload: AppCreate, db: Database, identity: Identity) -> App:
     return app
 
 
-@router.get("", response_model=list[AppRead])
+@router.get("", response_model=list[AppRead], operation_id="list_apps")
 def list_apps(db: Database, identity: Identity) -> list[App]:
     return list(
         db.scalars(select(App).where(App.owner_id == identity.user_id).order_by(App.slug))
     )
 
 
-@router.get("/{app_id}", response_model=AppRead)
+@router.get("/{app_id}", response_model=AppRead, operation_id="get_app")
 def get_app(app_id: str, db: Database, identity: Identity) -> App:
     return require_app(db, identity, app_id)
 
 
-@router.patch("/{app_id}", response_model=AppRead)
+@router.patch("/{app_id}", response_model=AppRead, operation_id="update_app")
 def update_app(payload: AppUpdate, app_id: str, db: Database, identity: Identity) -> App:
     app = require_app(db, identity, app_id)
     app.name = payload.name
@@ -55,7 +52,9 @@ def update_app(payload: AppUpdate, app_id: str, db: Database, identity: Identity
     return app
 
 
-@router.delete("/{app_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{app_id}", status_code=status.HTTP_204_NO_CONTENT, operation_id="delete_app"
+)
 def delete_app(app_id: str, db: Database, identity: Identity) -> Response:
     app = require_app(db, identity, app_id)
     db.delete(app)

@@ -6,22 +6,22 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.dependencies import DevelopmentIdentity, get_identity
-from api.operation_ids import use_route_name_as_operation_id
 from api.v1.helpers import require_app, require_collection
 from database import get_db
 from models.entities import Collection
 from schemas.collections import CollectionCreate, CollectionRead, CollectionUpdate
 
-router = APIRouter(
-    prefix="/apps/{app_id}/collections",
-    tags=["collections"],
-    generate_unique_id_function=use_route_name_as_operation_id,
-)
+router = APIRouter(prefix="/apps/{app_id}/collections", tags=["collections"])
 Database = Annotated[Session, Depends(get_db)]
 Identity = Annotated[DevelopmentIdentity, Depends(get_identity)]
 
 
-@router.post("", response_model=CollectionRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=CollectionRead,
+    status_code=status.HTTP_201_CREATED,
+    operation_id="create_collection",
+)
 def create_collection(
     payload: CollectionCreate, app_id: str, db: Database, identity: Identity
 ) -> Collection:
@@ -37,7 +37,7 @@ def create_collection(
     return collection
 
 
-@router.get("", response_model=list[CollectionRead])
+@router.get("", response_model=list[CollectionRead], operation_id="list_collections")
 def list_collections(
     app_id: str,
     db: Database,
@@ -51,14 +51,18 @@ def list_collections(
     return list(db.scalars(query.order_by(Collection.slug)))
 
 
-@router.get("/{collection_slug}", response_model=CollectionRead)
+@router.get(
+    "/{collection_slug}", response_model=CollectionRead, operation_id="get_collection"
+)
 def get_collection(
     collection_slug: str, app_id: str, db: Database, identity: Identity
 ) -> Collection:
     return require_collection(db, identity, app_id, collection_slug)
 
 
-@router.patch("/{collection_slug}", response_model=CollectionRead)
+@router.patch(
+    "/{collection_slug}", response_model=CollectionRead, operation_id="update_collection"
+)
 def update_collection(
     payload: CollectionUpdate,
     collection_slug: str,
@@ -79,7 +83,11 @@ def update_collection(
     return collection
 
 
-@router.delete("/{collection_slug}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{collection_slug}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    operation_id="delete_collection",
+)
 def delete_collection(
     collection_slug: str, app_id: str, db: Database, identity: Identity
 ) -> Response:

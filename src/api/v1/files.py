@@ -10,7 +10,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.dependencies import DevelopmentIdentity, get_identity
-from api.operation_ids import use_route_name_as_operation_id
 from api.v1.helpers import require_app, require_record
 from config import Settings, get_settings
 from database import get_db
@@ -18,7 +17,7 @@ from models.entities import File
 from schemas.files import FileRead
 from services.file_storage import normalize_logical_path, store_upload
 
-router = APIRouter(tags=["files"], generate_unique_id_function=use_route_name_as_operation_id)
+router = APIRouter(tags=["files"])
 Database = Annotated[Session, Depends(get_db)]
 Identity = Annotated[DevelopmentIdentity, Depends(get_identity)]
 Configuration = Annotated[Settings, Depends(get_settings)]
@@ -38,7 +37,12 @@ def require_file(db: Session, identity: DevelopmentIdentity, file_id: str) -> Fi
     return file
 
 
-@router.post("/apps/{app_id}/files", response_model=FileRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/apps/{app_id}/files",
+    response_model=FileRead,
+    status_code=status.HTTP_201_CREATED,
+    operation_id="upload_file",
+)
 async def upload_file(
     app_id: str,
     db: Database,
@@ -81,12 +85,14 @@ async def upload_file(
     return file
 
 
-@router.get("/files/{file_id}", response_model=FileRead)
+@router.get("/files/{file_id}", response_model=FileRead, operation_id="get_file")
 def get_file(file_id: str, db: Database, identity: Identity) -> File:
     return require_file(db, identity, file_id)
 
 
-@router.get("/files/{file_id}/content", response_class=FileResponse)
+@router.get(
+    "/files/{file_id}/content", response_class=FileResponse, operation_id="download_file"
+)
 def download_file(
     file_id: str, db: Database, identity: Identity, settings: Configuration
 ) -> FileResponse:
@@ -97,7 +103,9 @@ def download_file(
     return FileResponse(path, media_type=file.mime_type, filename=file.original_name)
 
 
-@router.delete("/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT, operation_id="delete_file"
+)
 def delete_file(file_id: str, db: Database, identity: Identity) -> None:
     file = require_file(db, identity, file_id)
     file.deleted_at = datetime.now(UTC)
