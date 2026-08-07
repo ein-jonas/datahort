@@ -12,10 +12,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./datahort.db"
     file_storage_path: Path = Path("./data/files")
     max_upload_bytes: int = 25 * 1024 * 1024
-    cors_origins: Annotated[list[str], NoDecode] = [
-        "http://localhost:5173",
-        "http://localhost:3000",
-    ]
+    cors_origins: Annotated[list[str], NoDecode] = ["*"]
 
     @field_validator("cors_origins", mode="before")
     @classmethod

@@ -26,7 +26,7 @@ services:
       DATAHORT_DATABASE_URL: ${DATAHORT_DATABASE_URL:-mysql+pymysql://datahort:datahort@database:3306/datahort}
       DATAHORT_FILE_STORAGE_PATH: ${DATAHORT_FILE_STORAGE_PATH:-/data/files}
       DATAHORT_MAX_UPLOAD_BYTES: ${DATAHORT_MAX_UPLOAD_BYTES:-26214400}
-      DATAHORT_CORS_ORIGINS: ${DATAHORT_CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      DATAHORT_CORS_ORIGINS: ${DATAHORT_CORS_ORIGINS:-*}
     depends_on:
       database:
         condition: service_healthy
