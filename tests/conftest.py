@@ -13,7 +13,7 @@ from fastiAPI import create_app
 
 
 @pytest.fixture
-def client(tmp_path: Path) -> Generator[TestClient]:
+def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient]:
     engine = create_engine(
         "sqlite://",
         connect_args={"check_same_thread": False},
@@ -32,6 +32,8 @@ def client(tmp_path: Path) -> Generator[TestClient]:
         with testing_session() as session:
             yield session
 
+    monkeypatch.setenv("DATAHORT_CORS_ORIGINS", "*")
+    get_settings.cache_clear()
     app = create_app()
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_settings] = lambda: settings
@@ -40,6 +42,7 @@ def client(tmp_path: Path) -> Generator[TestClient]:
 
     Base.metadata.drop_all(engine)
     engine.dispose()
+    get_settings.cache_clear()
 
 
 @pytest.fixture

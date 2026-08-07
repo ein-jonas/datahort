@@ -6,12 +6,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.dependencies import DevelopmentIdentity, get_identity
+from api.operation_ids import use_route_name_as_operation_id
 from api.v1.helpers import require_app, require_collection
 from database import get_db
 from models.entities import Collection
 from schemas.collections import CollectionCreate, CollectionRead, CollectionUpdate
 
-router = APIRouter(prefix="/apps/{app_id}/collections", tags=["collections"])
+router = APIRouter(
+    prefix="/apps/{app_id}/collections",
+    tags=["collections"],
+    generate_unique_id_function=use_route_name_as_operation_id,
+)
 Database = Annotated[Session, Depends(get_db)]
 Identity = Annotated[DevelopmentIdentity, Depends(get_identity)]
 

@@ -8,6 +8,38 @@ def test_health(client: TestClient) -> None:
     assert response.json() == {"status": "ok"}
 
 
+def test_openapi_uses_stable_operation_ids(client: TestClient) -> None:
+    schema = client.get("/openapi.json").json()
+    operation_ids = {
+        operation["operationId"]
+        for methods in schema["paths"].values()
+        for operation in methods.values()
+    }
+
+    assert operation_ids == {
+        "create_app",
+        "create_collection",
+        "create_record",
+        "delete_app",
+        "delete_collection",
+        "delete_file",
+        "delete_record",
+        "download_file",
+        "get_app",
+        "get_collection",
+        "get_file",
+        "get_record",
+        "health",
+        "list_apps",
+        "list_collections",
+        "list_records",
+        "update_app",
+        "update_collection",
+        "update_record",
+        "upload_file",
+    }
+
+
 def test_cors_allows_any_origin(client: TestClient) -> None:
     origin = "http://datahort:1"
 

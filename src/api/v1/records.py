@@ -7,12 +7,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.dependencies import DevelopmentIdentity, get_identity
+from api.operation_ids import use_route_name_as_operation_id
 from api.v1.helpers import require_collection, require_record
 from database import get_db
-from models.entities import Visibility, Record
+from models.entities import Record, Visibility
 from schemas.records import RecordCreate, RecordPage, RecordRead, RecordUpdate
 
-router = APIRouter(tags=["records"])
+router = APIRouter(tags=["records"], generate_unique_id_function=use_route_name_as_operation_id)
 Database = Annotated[Session, Depends(get_db)]
 Identity = Annotated[DevelopmentIdentity, Depends(get_identity)]
 
