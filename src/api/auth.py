@@ -25,9 +25,12 @@ Configuration = Annotated[Settings, Depends(get_settings)]
     status_code=status.HTTP_201_CREATED,
     operation_id="register_user",
 )
-def register(payload: Credentials, db: Database) -> UserRead:
+def register(payload: Credentials, db: Database, settings: Configuration) -> UserRead:
+    username = payload.username.strip().lower()
     user = User(
-        username=payload.username.strip().lower(), password_hash=hash_password(payload.password)
+        username=username,
+        password_hash=hash_password(payload.password),
+        is_admin=username in {value.lower() for value in settings.admin_users},
     )
     db.add(user)
     try:
@@ -84,7 +87,12 @@ def register_form(
     password: Annotated[str, Form(min_length=12, max_length=1024)],
     next_path: Annotated[str, Form()] = "/docs",
 ) -> RedirectResponse:
-    user = User(username=username.strip().lower(), password_hash=hash_password(password))
+    normalized_username = username.strip().lower()
+    user = User(
+        username=normalized_username,
+        password_hash=hash_password(password),
+        is_admin=normalized_username in {value.lower() for value in settings.admin_users},
+    )
     db.add(user)
     try:
         db.commit()
@@ -130,6 +138,7 @@ def logout(
             session.revoked_at = datetime.now(UTC)
             db.commit()
     response.delete_cookie(settings.session_cookie_name)
+    response.delete_cookie(settings.csrf_cookie_name)
 
 
 def _authenticate(db: Session, username: str, password: str) -> User:
@@ -141,10 +150,12 @@ def _authenticate(db: Session, username: str, password: str) -> User:
 
 def _start_session(response: Response, db: Session, settings: Settings, user: User) -> None:
     token = new_secret("dhs")
+    csrf_token = new_secret("dhcsrf")
     db.add(
         UserSession(
             user_id=user.id,
             token_hash=hash_secret(token),
+            csrf_token_hash=hash_secret(csrf_token),
             expires_at=datetime.now(UTC) + timedelta(days=settings.session_days),
         )
     )
@@ -156,5 +167,14 @@ def _start_session(response: Response, db: Session, settings: Settings, user: Us
         httponly=True,
         secure=settings.cookie_secure,
         samesite="lax",
+        path="/",
+    )
+    response.set_cookie(
+        settings.csrf_cookie_name,
+        csrf_token,
+        max_age=settings.session_days * 86400,
+        httponly=False,
+        secure=settings.cookie_secure,
+        samesite="strict",
         path="/",
     )

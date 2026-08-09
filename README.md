@@ -49,3 +49,4 @@ See [BACKEND_SKETCH.md](BACKEND_SKETCH.md) for architecture and scope.
 - [Data modeling guide](docs/data-modeling.md)
 - [API conventions](docs/api-conventions.md)
 - [Login and Datahort Connect](docs/datahort-connect.md)
+- [Admin dashboard](docs/admin-dashboard.md)

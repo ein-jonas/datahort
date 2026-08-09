@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ app.name }} · Datahort Admin{% endblock %}
+{% block content %}
+  <p><a href="/admin/apps">← Apps</a></p>
+  <hgroup><h1>{{ app.name }}</h1><p>{{ app.slug }} · {{ app.id }}</p></hgroup>
+  <dl><dt>Eigentümer</dt><dd>{{ owner.username if owner else app.owner_id }}</dd><dt>Dateien</dt><dd>{{ file_count }} · {{ storage_bytes }} Bytes</dd></dl>
+  <h2>Collections</h2><div class="overflow-auto"><table><thead><tr><th>Slug</th><th>Typ</th><th>ID</th></tr></thead><tbody>
+  {% for collection in collections %}<tr><td>{{ collection.slug }}</td><td>{{ collection.type }}</td><td><small>{{ collection.id }}</small></td></tr>{% else %}<tr><td colspan="3">Keine Collections.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <h2>Freigaben</h2><ul>{% for grant in grants %}<li>{{ grant.access_mode.value }} · {{ grant.scopes|join(', ') }} · {{ "widerrufen" if grant.revoked_at else "aktiv" }}</li>{% else %}<li>Keine Freigaben.</li>{% endfor %}</ul>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ selected_user.username }} · Datahort Admin{% endblock %}
+{% block content %}
+  <p><a href="/admin/users">← Benutzer</a></p>
+  <hgroup><h1>{{ selected_user.username }}</h1><p>Konto-ID: {{ selected_user.id }}</p></hgroup>
+  <div class="grid">
+    <article><h2>Status</h2><p>{{ "Aktiv" if selected_user.is_active else "Gesperrt" }}</p>
+      <form method="post" action="/admin/users/{{ selected_user.id }}/status">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="active" value="{{ 'false' if selected_user.is_active else 'true' }}">
+        <button {% if selected_user.id == identity.user_id and selected_user.is_active %}disabled{% endif %}>
+          {{ "Benutzer sperren" if selected_user.is_active else "Benutzer aktivieren" }}
+        </button>
+      </form>
+    </article>
+    <article><h2>Sitzungen</h2><p>{{ sessions|length }} insgesamt</p>
+      <form method="post" action="/admin/users/{{ selected_user.id }}/sessions/revoke">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="secondary">Alle Sitzungen abmelden</button>
+      </form>
+    </article>
+  </div>
+  <h2>Apps</h2>
+  <ul>{% for app in apps %}<li><a href="/admin/apps/{{ app.id }}">{{ app.name }}</a> <small>{{ app.slug }}</small></li>{% else %}<li>Keine Apps.</li>{% endfor %}</ul>
+  <h2>Freigaben</h2>
+  <div class="overflow-auto"><table><thead><tr><th>App</th><th>Modus</th><th>Scopes</th><th>Status</th></tr></thead><tbody>
+  {% for grant in grants %}<tr><td>{{ grant.app_name }}</td><td>{{ grant.access_mode.value }}</td><td>{{ grant.scopes|join(', ') }}</td><td>{{ "Widerrufen" if grant.revoked_at else "Aktiv" }}</td></tr>{% else %}<tr><td colspan="4">Keine Freigaben.</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endblock %}

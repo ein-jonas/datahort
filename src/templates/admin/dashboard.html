@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Übersicht · Datahort Admin{% endblock %}
+{% block content %}
+  <hgroup><h1>Übersicht</h1><p>Aktueller Zustand dieser Datahort-Instanz.</p></hgroup>
+  <div class="grid">
+    <article><small>Benutzer</small><h2>{{ metrics.users }}</h2><p>{{ metrics.active_users }} aktiv</p></article>
+    <article><small>Apps</small><h2>{{ metrics.apps }}</h2><p>{{ metrics.active_grants }} aktive Freigaben</p></article>
+    <article><small>Daten</small><h2>{{ metrics.records }}</h2><p>Records</p></article>
+  </div>
+  <div class="grid">
+    <article><small>Dateien</small><h2>{{ metrics.files }}</h2><p>{{ metrics.storage_bytes }} Bytes</p></article>
+    <article><small>Sitzungen</small><h2>{{ metrics.sessions }}</h2><p>aktuell aktiv</p></article>
+  </div>
+{% endblock %}

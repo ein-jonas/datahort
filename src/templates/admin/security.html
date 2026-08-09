@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Sicherheit · Datahort Admin{% endblock %}
+{% block content %}
+  <hgroup><h1>Sicherheit</h1><p>Wirksame Laufzeitkonfiguration und aktive Zugänge.</p></hgroup>
+  {% if values.development_identity %}<article><strong>Warnung:</strong> Der Entwicklungsheader <code>X-Datahort-User</code> ist aktiviert.</article>{% endif %}
+  {% if not values.cookie_secure %}<article><strong>Warnung:</strong> Session-Cookies sind nicht auf HTTPS beschränkt.</article>{% endif %}
+  <div class="grid"><article><h2>{{ values.active_sessions }}</h2><p>aktive Sitzungen</p></article><article><h2>{{ values.active_credentials }}</h2><p>aktive Credentials</p></article><article><h2>{{ values.active_public_grants }}</h2><p>öffentliche Freigaben</p></article></div>
+  <h2>Konfiguration</h2><dl><dt>Secure Cookies</dt><dd>{{ "Ja" if values.cookie_secure else "Nein" }}</dd><dt>Debug-Identität</dt><dd>{{ "Aktiv" if values.development_identity else "Aus" }}</dd><dt>CORS-Origins</dt><dd>{{ values.cors_origins|join(', ') }}</dd><dt>Konfigurierte Admins</dt><dd>{{ values.configured_admins|join(', ') or 'keine' }}</dd></dl>
+{% endblock %}

@@ -16,6 +16,9 @@ from services.security import hash_secret
 class Identity:
     user_id: str
     source: str
+    username: str | None = None
+    session_id: str | None = None
+    is_admin: bool = False
     app_id: str | None = None
     grant_id: str | None = None
     scopes: frozenset[str] = frozenset()
@@ -91,7 +94,14 @@ def get_session_identity(request: Request, db: Session, settings: Settings) -> I
     user = db.get(User, session.user_id)
     if user is None or not user.is_active:
         return None
-    return Identity(user_id=user.id, source="session")
+    configured_admins = {username.lower() for username in settings.admin_users}
+    return Identity(
+        user_id=user.id,
+        source="session",
+        username=user.username,
+        session_id=session.id,
+        is_admin=user.is_admin or user.username.lower() in configured_admins,
+    )
 
 
 def _grant_identity(request: Request, grant: AppGrant, source: str) -> Identity:

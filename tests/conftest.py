@@ -26,6 +26,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[TestCli
         file_storage_path=tmp_path / "files",
         max_upload_bytes=1024 * 1024,
         cors_origins=[],
+        admin_users=["admin"],
     )
 
     def override_db() -> Generator[Session]:

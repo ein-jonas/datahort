@@ -25,6 +25,7 @@ bereits bekannt ist, welcher Endpunkt gebraucht wird.
 3. [Daten modellieren](data-modeling.md)
 4. [API-Konventionen](api-conventions.md)
 5. [Login und Datahort Connect](datahort-connect.md)
+6. [Admin-Dashboard](admin-dashboard.md)
 
 ## Aktueller Entwicklungsstand
 

@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from api.admin import router as admin_router
 from api.auth import router as auth_router
 from api.connect import router as connect_router
 from api.v1.router import router as api_v1_router
@@ -23,6 +24,7 @@ def create_app() -> FastAPI:
     )
     application.include_router(api_v1_router, prefix="/api/v1")
     application.include_router(auth_router)
+    application.include_router(admin_router)
     application.include_router(connect_router)
     return application
 
