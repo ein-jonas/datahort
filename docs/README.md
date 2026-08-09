@@ -24,6 +24,7 @@ bereits bekannt ist, welcher Endpunkt gebraucht wird.
 2. [Erste Datenstruktur anlegen](getting-started.md)
 3. [Daten modellieren](data-modeling.md)
 4. [API-Konventionen](api-conventions.md)
+5. [Login und Datahort Connect](datahort-connect.md)
 
 ## Aktueller Entwicklungsstand
 
@@ -35,9 +36,9 @@ Datahort Version 0.1 bietet:
 - Dateien mit stabilen IDs und logischen Pfaden
 - MariaDB-Migrationen
 - automatisch erzeugte OpenAPI-Dokumentation
+- lokale Benutzeranmeldung und widerrufbare App-Freigaben
+- App-Token, API-Key und öffentliche Freigaben
 
-Noch nicht enthalten sind OAuth, produktive Nutzeranmeldung, App-Tokens,
-Sharing-Endpunkte und öffentliche Links. Die beiden Entwicklungsheader sind
-kein Sicherheitsmechanismus und dürfen nicht für einen öffentlichen Betrieb
-verwendet werden.
-
+Noch nicht enthalten ist ein vollständiger OAuth-Server. Der verbleibende
+Entwicklungsheader ist kein Sicherheitsmechanismus und muss für einen
+öffentlichen Betrieb abgeschaltet werden.

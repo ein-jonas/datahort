@@ -7,6 +7,8 @@ from models.entities import App, Collection, Record
 
 
 def require_app(db: Session, identity: DevelopmentIdentity, app_id: str) -> App:
+    if identity.app_id is not None and identity.app_id != app_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="App not found")
     app = db.scalar(
         select(App).where(
             App.id == app_id,
@@ -43,6 +45,8 @@ def require_record(db: Session, identity: DevelopmentIdentity, record_id: str) -
             Record.deleted_at.is_(None),
         )
     )
-    if record is None:
+    if record is None or (
+        identity.app_id is not None and record.collection.app_id != identity.app_id
+    ):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found")
     return record

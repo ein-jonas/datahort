@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from api.auth import router as auth_router
+from api.connect import router as connect_router
 from api.v1.router import router as api_v1_router
 from config import get_settings
 
@@ -20,6 +22,8 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     application.include_router(api_v1_router, prefix="/api/v1")
+    application.include_router(auth_router)
+    application.include_router(connect_router)
     return application
 
 

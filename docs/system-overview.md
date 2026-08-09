@@ -50,8 +50,9 @@ und startet anschließend FastAPI mit Uvicorn.
 ### App
 
 Eine App ist der oberste fachliche Namensraum, beispielsweise `todo`, `notes`
-oder `calendar`. In der aktuellen Entwicklungsphase gehört eine App zu der in
-`X-Datahort-User` angegebenen Testidentität.
+oder `calendar`. Sie gehört einem lokalen Datahort-Benutzer. Eine über Datahort
+Connect freigegebene Anwendung erhält nur Zugriff auf ihren eigenen
+App-Namensraum.
 
 ### Collection
 
@@ -105,19 +106,22 @@ relativen Pfad wie `./images/diagram.png` umschreiben.
 ## Ablauf eines Requests
 
 ```text
-1. Client sendet die Entwicklungsidentität.
+1. Client sendet Session-Cookie, Bearer-Credential oder öffentliche Grant-ID.
 2. FastAPI validiert Header, Pfad und JSON-Daten mit Pydantic.
-3. Die API prüft Eigentümer und App-Zuordnung.
+3. Die API prüft Eigentümer, App-Zuordnung, Scopes, Origin und Limits.
 4. SQLAlchemy liest oder verändert MariaDB.
 5. Pydantic erzeugt die definierte API-Antwort.
 ```
 
-Die aktuelle Entwicklungsidentität:
+Für lokale Debug-Skripte bleibt vorübergehend verfügbar:
 
 ```http
 X-Datahort-User: jonas
 ```
 
-Sie simuliert die spätere Authentifizierungsschicht. Ein anderer Nutzer erhält
-für fremde Ressourcen eine `404`-Antwort, damit deren Existenz nicht offengelegt
-wird. Die App-Zuordnung ergibt sich aus der App-ID im URL-Pfad.
+Dieser Header ist kein Sicherheitsmechanismus und muss im öffentlichen Betrieb
+mit `DATAHORT_ALLOW_DEVELOPMENT_IDENTITY=false` abgeschaltet werden. Reguläre
+Apps verwenden Datahort Connect; Details stehen in
+[Login und Datahort Connect](datahort-connect.md). Ein anderer Nutzer erhält für
+fremde Ressourcen weiterhin eine `404`-Antwort, damit deren Existenz nicht
+offengelegt wird.

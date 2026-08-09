@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     file_storage_path: Path = Path("./data/files")
     max_upload_bytes: int = 25 * 1024 * 1024
     cors_origins: Annotated[list[str], NoDecode] = ["*"]
+    session_cookie_name: str = "datahort_session"
+    session_days: int = 30
+    cookie_secure: bool = False
+    allow_development_identity: bool = True
 
     @field_validator("cors_origins", mode="before")
     @classmethod

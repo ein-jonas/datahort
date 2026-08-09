@@ -30,6 +30,7 @@ def create_record(
     db: Database,
     identity: Identity,
 ) -> Record:
+    identity.require_scope("db:write")
     collection = require_collection(db, identity, app_id, collection_slug)
     record = Record(
         owner_id=identity.user_id,
@@ -63,6 +64,7 @@ def list_records(
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> RecordPage:
+    identity.require_scope("db:read")
     collection = require_collection(db, identity, app_id, collection_slug)
     filters = [
         Record.owner_id == identity.user_id,
@@ -106,15 +108,15 @@ def list_records(
 
 @router.get("/records/{record_id}", response_model=RecordRead, operation_id="get_record")
 def get_record(record_id: str, db: Database, identity: Identity) -> Record:
+    identity.require_scope("db:read")
     return require_record(db, identity, record_id)
 
 
-@router.patch(
-    "/records/{record_id}", response_model=RecordRead, operation_id="update_record"
-)
+@router.patch("/records/{record_id}", response_model=RecordRead, operation_id="update_record")
 def update_record(
     payload: RecordUpdate, record_id: str, db: Database, identity: Identity
 ) -> Record:
+    identity.require_scope("db:write")
     record = require_record(db, identity, record_id)
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(record, field, value)
@@ -133,6 +135,7 @@ def update_record(
     operation_id="delete_record",
 )
 def delete_record(record_id: str, db: Database, identity: Identity) -> Response:
+    identity.require_scope("db:write")
     record = require_record(db, identity, record_id)
     record.deleted_at = datetime.now(UTC)
     db.commit()

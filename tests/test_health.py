@@ -37,6 +37,13 @@ def test_openapi_uses_stable_operation_ids(client: TestClient) -> None:
         "update_collection",
         "update_record",
         "upload_file",
+        "register_user",
+        "login_user",
+        "logout_user",
+        "start_connect",
+        "exchange_code",
+        "list_grants",
+        "revoke_grant",
     }
 
 

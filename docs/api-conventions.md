@@ -20,7 +20,8 @@ X-Datahort-User: jonas
 ```
 
 Ausnahmen sind der Healthcheck und die Dokumentationsendpunkte. Der Header
-simuliert ausschließlich die spätere Authentifizierung. Die App wird über die
+ist ausschließlich für lokale Debug-Skripte vorgesehen. Reguläre Apps nutzen
+Datahort Connect und senden ihr Credential als Bearer-Token. Die App wird über die
 App-ID im URL-Pfad bestimmt.
 
 ## IDs und Slugs

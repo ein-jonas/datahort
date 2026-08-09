@@ -1,20 +1,122 @@
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from config import Settings, get_settings
+from database import get_db
+from models.entities import AppGrant, GrantCredential, User, UserSession
+from services.security import hash_secret
 
 
 @dataclass(frozen=True)
-class DevelopmentIdentity:
+class Identity:
     user_id: str
+    source: str
+    app_id: str | None = None
+    grant_id: str | None = None
+    scopes: frozenset[str] = frozenset()
+    allowed_origins: tuple[str, ...] = ()
+    max_file_size: int | None = None
+
+    @property
+    def is_owner(self) -> bool:
+        return self.source in {"session", "development"}
+
+    def require_scope(self, scope: str) -> None:
+        if not self.is_owner and scope not in self.scopes:
+            raise HTTPException(status_code=403, detail=f"Missing scope: {scope}")
+
+
+Database = Annotated[Session, Depends(get_db)]
+Configuration = Annotated[Settings, Depends(get_settings)]
 
 
 def get_identity(
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    authorization: Annotated[str | None, Header()] = None,
     user_id: Annotated[str | None, Header(alias="X-Datahort-User")] = None,
-) -> DevelopmentIdentity:
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="X-Datahort-User header is required",
+    public_grant: Annotated[str | None, Header(alias="X-Datahort-Grant")] = None,
+) -> Identity:
+    if authorization:
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not token:
+            raise HTTPException(status_code=401, detail="Invalid Authorization header")
+        credential = db.scalar(
+            select(GrantCredential).where(
+                GrantCredential.token_hash == hash_secret(token),
+                GrantCredential.revoked_at.is_(None),
+            )
         )
-    return DevelopmentIdentity(user_id=user_id)
+        if credential is None or _expired(credential.expires_at):
+            raise HTTPException(status_code=401, detail="Invalid or expired credential")
+        grant = db.get(AppGrant, credential.grant_id)
+        if grant is None or grant.revoked_at is not None:
+            raise HTTPException(status_code=401, detail="Grant is no longer active")
+        return _grant_identity(request, grant, "credential")
+
+    session_identity = get_session_identity(request, db, settings)
+    if session_identity is not None:
+        return session_identity
+
+    if public_grant:
+        grant = db.get(AppGrant, public_grant)
+        if grant is None or grant.access_mode.value != "public" or grant.revoked_at is not None:
+            raise HTTPException(status_code=401, detail="Public grant is not active")
+        return _grant_identity(request, grant, "public")
+
+    if user_id and settings.allow_development_identity:
+        return Identity(user_id=user_id, source="development")
+
+    raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+
+
+def get_session_identity(request: Request, db: Session, settings: Settings) -> Identity | None:
+    session_token = request.cookies.get(settings.session_cookie_name)
+    if not session_token:
+        return None
+    session = db.scalar(
+        select(UserSession).where(
+            UserSession.token_hash == hash_secret(session_token),
+            UserSession.revoked_at.is_(None),
+        )
+    )
+    if session is None or _expired(session.expires_at):
+        return None
+    user = db.get(User, session.user_id)
+    if user is None or not user.is_active:
+        return None
+    return Identity(user_id=user.id, source="session")
+
+
+def _grant_identity(request: Request, grant: AppGrant, source: str) -> Identity:
+    origin = request.headers.get("origin")
+    allowed = tuple(grant.allowed_origins)
+    if origin and allowed and "*" not in allowed and origin not in allowed:
+        raise HTTPException(status_code=403, detail="Origin is not allowed for this grant")
+    return Identity(
+        user_id=grant.owner_id,
+        source=source,
+        app_id=grant.app_id,
+        grant_id=grant.id,
+        scopes=frozenset(grant.scopes),
+        allowed_origins=allowed,
+        max_file_size=grant.max_file_size,
+    )
+
+
+def _expired(value: datetime | None) -> bool:
+    if value is None:
+        return False
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value <= datetime.now(UTC)
+
+
+# Compatibility alias for the existing route annotations.
+DevelopmentIdentity = Identity

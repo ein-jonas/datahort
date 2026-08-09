@@ -25,6 +25,7 @@ Identity = Annotated[DevelopmentIdentity, Depends(get_identity)]
 def create_collection(
     payload: CollectionCreate, app_id: str, db: Database, identity: Identity
 ) -> Collection:
+    identity.require_scope("db:write")
     require_app(db, identity, app_id)
     collection = Collection(app_id=app_id, **payload.model_dump())
     db.add(collection)
@@ -44,6 +45,7 @@ def list_collections(
     identity: Identity,
     collection_type: Annotated[str | None, Query(alias="type", max_length=100)] = None,
 ) -> list[Collection]:
+    identity.require_scope("db:read")
     require_app(db, identity, app_id)
     query = select(Collection).where(Collection.app_id == app_id)
     if collection_type is not None:
@@ -51,18 +53,15 @@ def list_collections(
     return list(db.scalars(query.order_by(Collection.slug)))
 
 
-@router.get(
-    "/{collection_slug}", response_model=CollectionRead, operation_id="get_collection"
-)
+@router.get("/{collection_slug}", response_model=CollectionRead, operation_id="get_collection")
 def get_collection(
     collection_slug: str, app_id: str, db: Database, identity: Identity
 ) -> Collection:
+    identity.require_scope("db:read")
     return require_collection(db, identity, app_id, collection_slug)
 
 
-@router.patch(
-    "/{collection_slug}", response_model=CollectionRead, operation_id="update_collection"
-)
+@router.patch("/{collection_slug}", response_model=CollectionRead, operation_id="update_collection")
 def update_collection(
     payload: CollectionUpdate,
     collection_slug: str,
@@ -70,6 +69,7 @@ def update_collection(
     db: Database,
     identity: Identity,
 ) -> Collection:
+    identity.require_scope("db:write")
     collection = require_collection(db, identity, app_id, collection_slug)
     for field, value in payload.model_dump(exclude_unset=True).items():
         if value is not None:
@@ -91,6 +91,7 @@ def update_collection(
 def delete_collection(
     collection_slug: str, app_id: str, db: Database, identity: Identity
 ) -> Response:
+    identity.require_scope("db:write")
     collection = require_collection(db, identity, app_id, collection_slug)
     db.delete(collection)
     db.commit()

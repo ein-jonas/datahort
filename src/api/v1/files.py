@@ -25,14 +25,13 @@ Configuration = Annotated[Settings, Depends(get_settings)]
 
 def require_file(db: Session, identity: DevelopmentIdentity, file_id: str) -> File:
     file = db.scalar(
-        select(File)
-        .where(
+        select(File).where(
             File.id == file_id,
             File.owner_id == identity.user_id,
             File.deleted_at.is_(None),
         )
     )
-    if file is None:
+    if file is None or (identity.app_id is not None and file.app_id != identity.app_id):
         raise HTTPException(status_code=404, detail="File not found")
     return file
 
@@ -52,6 +51,7 @@ async def upload_file(
     logical_path: Annotated[str | None, Form()] = None,
     record_id: Annotated[str | None, Form()] = None,
 ) -> File:
+    identity.require_scope("files:write")
     require_app(db, identity, app_id)
     if record_id is not None:
         record = require_record(db, identity, record_id)
@@ -60,8 +60,9 @@ async def upload_file(
 
     original_name = Path(upload.filename or "file").name
     normalized_path = normalize_logical_path(logical_path or original_name)
+    grant_limit = identity.max_file_size or settings.max_upload_bytes
     storage_name, size, checksum = await store_upload(
-        upload, settings.file_storage_path, settings.max_upload_bytes
+        upload, settings.file_storage_path, min(settings.max_upload_bytes, grant_limit)
     )
     file = File(
         owner_id=identity.user_id,
@@ -87,15 +88,15 @@ async def upload_file(
 
 @router.get("/files/{file_id}", response_model=FileRead, operation_id="get_file")
 def get_file(file_id: str, db: Database, identity: Identity) -> File:
+    identity.require_scope("files:read")
     return require_file(db, identity, file_id)
 
 
-@router.get(
-    "/files/{file_id}/content", response_class=FileResponse, operation_id="download_file"
-)
+@router.get("/files/{file_id}/content", response_class=FileResponse, operation_id="download_file")
 def download_file(
     file_id: str, db: Database, identity: Identity, settings: Configuration
 ) -> FileResponse:
+    identity.require_scope("files:read")
     file = require_file(db, identity, file_id)
     path = settings.file_storage_path / file.storage_name
     if not path.is_file():
@@ -107,6 +108,7 @@ def download_file(
     "/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT, operation_id="delete_file"
 )
 def delete_file(file_id: str, db: Database, identity: Identity) -> None:
+    identity.require_scope("files:write")
     file = require_file(db, identity, file_id)
     file.deleted_at = datetime.now(UTC)
     db.commit()
