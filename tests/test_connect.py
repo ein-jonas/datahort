@@ -153,3 +153,25 @@ def test_owner_can_list_and_revoke_a_grant(client: TestClient) -> None:
     assert [grant["id"] for grant in grants.json()] == [result["grant_id"]]
     assert client.delete(f"/api/v1/grants/{result['grant_id']}").status_code == 204
     assert client.get(f"/api/v1/apps/{result['app_id']}", headers=token_headers).status_code == 401
+
+
+def test_reconnect_reuses_the_existing_app_namespace(client: TestClient) -> None:
+    register_and_login(client)
+    first = authorize(client)
+    first_headers = {"Authorization": f"Bearer {first['credential']}"}
+    created = client.post(
+        f"/api/v1/apps/{first['app_id']}/collections",
+        headers=first_headers,
+        json={"slug": "boards", "type": "board", "attributes": {}},
+    )
+    assert created.status_code == 201
+
+    second = authorize(client)
+    second_headers = {"Authorization": f"Bearer {second['credential']}"}
+
+    assert second["app_id"] == first["app_id"]
+    collections = client.get(
+        f"/api/v1/apps/{second['app_id']}/collections", headers=second_headers
+    )
+    assert collections.status_code == 200
+    assert [collection["slug"] for collection in collections.json()] == ["boards"]

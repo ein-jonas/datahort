@@ -119,13 +119,15 @@ def approve(
     if not set(approved_scopes).issubset(connect_request.requested_scopes):
         raise HTTPException(status_code=422, detail="Unrequested scope")
     origins = [_origin(value.strip()) for value in allowed_origins.split(",") if value.strip()]
-    app = App(
-        owner_id=identity.user_id,
-        slug=_next_app_slug(db, identity.user_id, connect_request.app_url),
-        name=connect_request.app_name,
-    )
-    db.add(app)
-    db.flush()
+    app = _find_existing_app(db, identity.user_id, connect_request.app_url)
+    if app is None:
+        app = App(
+            owner_id=identity.user_id,
+            slug=_next_app_slug(db, identity.user_id, connect_request.app_url),
+            name=connect_request.app_name,
+        )
+        db.add(app)
+        db.flush()
     grant = AppGrant(
         owner_id=identity.user_id,
         app_id=app.id,
@@ -255,6 +257,16 @@ def _next_app_slug(db: Session, owner_id: str, app_url: str) -> str:
     ):
         suffix += 1
     return f"{base}-{suffix}"
+
+
+def _find_existing_app(db: Session, owner_id: str, app_url: str) -> App | None:
+    return db.scalar(
+        select(App)
+        .join(AppGrant, AppGrant.app_id == App.id)
+        .where(AppGrant.owner_id == owner_id, AppGrant.app_url == app_url)
+        .order_by(AppGrant.created_at, AppGrant.id)
+        .limit(1)
+    )
 
 
 def _callback(connect_request: ConnectRequest, parameters: dict[str, str]) -> RedirectResponse:
