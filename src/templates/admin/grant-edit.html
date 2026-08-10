@@ -20,8 +20,8 @@
     <label>Erlaubte Origins, durch Kommas getrennt
       <input name="allowed_origins" value="{{ origins }}" placeholder="https://notetool.xyz">
     </label>
-    <label>Maximale Dateigröße in Bytes
-      <input type="number" min="1" name="max_file_size" value="{{ grant.max_file_size or '' }}">
+    <label>Maximale Dateigröße in MB
+      <input type="number" min="0.1" step="0.1" name="max_file_size_mb" value="{{ max_file_size_mb }}">
     </label>
     <button>Änderungen speichern</button>
   </form>

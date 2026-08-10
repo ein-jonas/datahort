@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Annotated, Any
 from urllib.parse import quote, urlparse
@@ -381,6 +382,7 @@ def edit_grant_page(
         db_access=_scope_access(grant.scopes, "db"),
         files_access=_scope_access(grant.scopes, "files"),
         origins=", ".join(grant.allowed_origins),
+        max_file_size_mb=_bytes_as_mb(grant.max_file_size),
     )
 
 
@@ -396,7 +398,7 @@ def edit_grant(
     db_access: Annotated[str, Form()],
     files_access: Annotated[str, Form()],
     allowed_origins: Annotated[str, Form()] = "",
-    max_file_size: Annotated[str, Form()] = "",
+    max_file_size_mb: Annotated[str, Form()] = "",
 ) -> RedirectResponse:
     _verify_csrf(request, db, settings, identity, csrf_token)
     _, grant = _app_grant_or_404(db, app_id, grant_id)
@@ -406,14 +408,16 @@ def edit_grant(
         for value in allowed_origins.split(",")
         if value.strip()
     ]
-    if max_file_size.strip():
+    if max_file_size_mb.strip():
         try:
-            parsed_max_file_size = int(max_file_size)
-        except ValueError as error:
+            parsed_mb = Decimal(max_file_size_mb)
+        except InvalidOperation as error:
             raise HTTPException(status_code=422, detail="Invalid maximum file size") from error
-        if parsed_max_file_size < 1:
+        if not parsed_mb.is_finite() or parsed_mb <= 0:
             raise HTTPException(status_code=422, detail="Maximum file size must be positive")
-        grant.max_file_size = parsed_max_file_size
+        grant.max_file_size = int(
+            (parsed_mb * 1024 * 1024).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+        )
     else:
         grant.max_file_size = None
     db.commit()
@@ -612,3 +616,10 @@ def _app_grant_or_404(db: Session, app_id: str, grant_id: str) -> tuple[App, App
     if app is None or grant is None or grant.app_id != app.id:
         raise HTTPException(status_code=404, detail="Grant not found")
     return app, grant
+
+
+def _bytes_as_mb(size: int | None) -> str:
+    if size is None:
+        return ""
+    value = size / (1024 * 1024)
+    return f"{value:.6f}".rstrip("0").rstrip(".")

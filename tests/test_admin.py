@@ -229,7 +229,7 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
             "db_access": "read",
             "files_access": "write",
             "allowed_origins": "https://changed.example",
-            "max_file_size": "2048",
+            "max_file_size_mb": "2.5",
         },
         follow_redirects=False,
     )
@@ -240,7 +240,8 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
     updated_edit_page = client.get(
         f"/admin/apps/{app_id}/grants/{grant['grant_id']}/edit"
     )
-    assert 'value="2048"' in updated_edit_page.text
+    assert "Maximale Dateigröße in MB" in updated_edit_page.text
+    assert 'value="2.5"' in updated_edit_page.text
     token_headers = {
         "Authorization": f"Bearer {grant['credential']}",
         "Origin": "https://changed.example",
