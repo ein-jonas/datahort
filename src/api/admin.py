@@ -253,6 +253,9 @@ def apps(
         else:
             origins_display = ", ".join(origins) or "—"
         storage_bytes = _app_storage_bytes(db, app.id)
+        active_scopes = {
+            scope for grant in active_grants for scope in grant.scopes
+        }
         rows.append(
             {
                 "app": app,
@@ -267,6 +270,8 @@ def apps(
                 "files": _count(db, File, File.app_id == app.id, File.deleted_at.is_(None)),
                 "storage_display": _format_bytes(storage_bytes),
                 "origins_display": origins_display,
+                "db_scope": _scope_display(active_scopes, "db"),
+                "files_scope": _scope_display(active_scopes, "files"),
             }
         )
     return _render(request, db, settings, identity, "admin/apps.html", rows=rows)
@@ -489,3 +494,15 @@ def _app_storage_bytes(db: Session, app_id: str) -> int:
         )
         or 0
     )
+
+
+def _scope_display(scopes: set[str], resource: str) -> str:
+    can_read = f"{resource}:read" in scopes
+    can_write = f"{resource}:write" in scopes
+    if can_read and can_write:
+        return "read/write"
+    if can_read:
+        return "read"
+    if can_write:
+        return "write"
+    return "none"

@@ -186,6 +186,10 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
     assert "Notebook" in apps.text
     assert ">Freigaben</a>" not in apps.text
     assert "Origin" in apps.text
+    assert "Entries" in apps.text
+    assert "C 0 · R 0 · F 0" in apps.text
+    assert "read/write" in apps.text
+    assert "none" in apps.text
     assert "Speicher" in apps.text
     assert "https://notetool.xyz" in apps.text
     assert "0 B" in apps.text
