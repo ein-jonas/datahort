@@ -28,7 +28,7 @@ http://127.0.0.1:8000/auth/login?next_path=/admin
 - Benutzer anzeigen, sperren und wieder aktivieren
 - Sitzungen eines Benutzers widerrufen
 - Apps, Collections, Recordzahlen und Speicherverbrauch anzeigen
-- App-Freigaben und Scopes anzeigen und widerrufen
+- Freigaben, Scopes und Origins direkt bei der jeweiligen App anzeigen und widerrufen
 - Sicherheitsstatus für Cookies, Debug-Identität, CORS und öffentliche Grants
 
 App- oder Benutzerlöschung und automatische Speicherbereinigung sind bewusst

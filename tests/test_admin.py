@@ -105,22 +105,33 @@ def test_admin_can_block_user_and_revoke_sessions(client: TestClient) -> None:
     assert "Gesperrt" in client.get(f"/admin/users/{member_id}").text
 
 
-def test_admin_lists_apps_and_revokes_grants(client: TestClient) -> None:
+def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
     register(client, "admin")
     login(client, "admin")
     grant = create_grant(client)
 
     apps = client.get("/admin/apps")
-    grants = client.get("/admin/grants")
     assert "Notebook" in apps.text
-    assert "Notebook" in grants.text
-    assert "db:read, db:write" in grants.text
+    assert ">Freigaben</a>" not in apps.text
+
+    app_id = grant["app_id"]
+    app = client.get(f"/admin/apps/{app_id}")
+    assert "Freigaben und Berechtigungen" in app.text
+    assert "db:read, db:write" in app.text
+    assert "https://notetool.xyz" in app.text
 
     csrf_token = client.cookies["datahort_csrf"]
+    wrong_app = client.post(
+        f"/admin/apps/not-the-app/grants/{grant['grant_id']}/revoke",
+        data={"csrf_token": csrf_token},
+    )
+    assert wrong_app.status_code == 404
+
     revoked = client.post(
-        f"/admin/grants/{grant['grant_id']}/revoke",
+        f"/admin/apps/{app_id}/grants/{grant['grant_id']}/revoke",
         data={"csrf_token": csrf_token},
         follow_redirects=False,
     )
     assert revoked.status_code == 303
-    assert "Widerrufen" in client.get("/admin/grants").text
+    assert f"/admin/apps/{app_id}" in revoked.headers["location"]
+    assert "Widerrufen" in client.get(f"/admin/apps/{app_id}").text

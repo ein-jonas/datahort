@@ -234,23 +234,9 @@ def app_detail(
     )
 
 
-@router.get("/grants", response_class=HTMLResponse)
-def grants(
-    request: Request, db: Database, settings: Configuration, identity: AdminIdentity
-) -> HTMLResponse:
-    rows = list(
-        db.execute(
-            select(AppGrant, User, App)
-            .join(User, User.id == AppGrant.owner_id)
-            .join(App, App.id == AppGrant.app_id)
-            .order_by(AppGrant.created_at.desc())
-        )
-    )
-    return _render(request, db, settings, identity, "admin/grants.html", rows=rows)
-
-
-@router.post("/grants/{grant_id}/revoke")
+@router.post("/apps/{app_id}/grants/{grant_id}/revoke")
 def revoke_grant(
+    app_id: str,
     grant_id: str,
     request: Request,
     db: Database,
@@ -260,7 +246,7 @@ def revoke_grant(
 ) -> RedirectResponse:
     _verify_csrf(request, db, settings, identity, csrf_token)
     grant = db.get(AppGrant, grant_id)
-    if grant is None:
+    if grant is None or grant.app_id != app_id:
         raise HTTPException(status_code=404, detail="Grant not found")
     now = datetime.now(UTC)
     grant.revoked_at = now
@@ -272,7 +258,7 @@ def revoke_grant(
     ):
         credential.revoked_at = now
     db.commit()
-    return _redirect("/admin/grants", "Freigabe wurde widerrufen.")
+    return _redirect(f"/admin/apps/{app_id}", "Freigabe wurde widerrufen.")
 
 
 @router.get("/security", response_class=HTMLResponse)
