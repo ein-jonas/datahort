@@ -80,11 +80,13 @@ def users(
 ) -> HTMLResponse:
     rows = []
     for user in db.scalars(select(User).order_by(User.username)):
+        storage_bytes = _user_storage_bytes(db, user.id)
         rows.append(
             {
                 "user": user,
                 "is_admin": _is_admin(user, settings),
                 "apps": _count(db, App, App.owner_id == user.id),
+                "storage_display": _format_bytes(storage_bytes),
                 "sessions": _count(
                     db,
                     UserSession,
@@ -105,12 +107,7 @@ def user_detail(
     identity: AdminIdentity,
 ) -> HTMLResponse:
     user = _user_or_404(db, user_id)
-    storage_bytes = int(
-        db.scalar(
-            select(func.coalesce(func.sum(File.size_bytes), 0)).where(File.owner_id == user.id)
-        )
-        or 0
-    )
+    storage_bytes = _user_storage_bytes(db, user.id)
     return _render(
         request,
         db,
@@ -451,3 +448,14 @@ def _format_bytes(size: int) -> str:
             return f"{int(value)} {unit}" if unit == "B" else f"{value:.1f} {unit}"
         value /= 1024
     return f"{size} B"
+
+
+def _user_storage_bytes(db: Session, user_id: str) -> int:
+    return int(
+        db.scalar(
+            select(func.coalesce(func.sum(File.size_bytes), 0)).where(
+                File.owner_id == user_id
+            )
+        )
+        or 0
+    )

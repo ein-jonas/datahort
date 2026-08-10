@@ -137,6 +137,10 @@ def test_admin_sees_storage_and_deletes_user_data(
     assert "1 Datei" in detail.text
     assert "Freigaben" not in detail.text
 
+    overview = client.get("/admin/users")
+    assert "Speicher" in overview.text
+    assert "13 B" in overview.text
+
     csrf_token = client.cookies["datahort_csrf"]
     mismatch = client.post(
         f"/admin/users/{member_id}/delete",

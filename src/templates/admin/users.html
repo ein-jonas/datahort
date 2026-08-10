@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Benutzer · Datahort Admin{% endblock %}
 {% block content %}
-  <hgroup><h1>Benutzer</h1><p>Konten, Apps und aktive Sitzungen.</p></hgroup>
+  <hgroup><h1>Benutzer</h1><p>Konten, Apps, Speicher und aktive Sitzungen.</p></hgroup>
   <div class="overflow-auto"><table class="striped">
-    <thead><tr><th>Benutzer</th><th>Status</th><th>Apps</th><th>Sitzungen</th><th></th></tr></thead>
+    <thead><tr><th>Benutzer</th><th>Status</th><th>Apps</th><th>Speicher</th><th>Sitzungen</th><th></th></tr></thead>
     <tbody>{% for row in rows %}<tr>
       <td><strong>{{ row.user.username }}</strong>{% if row.is_admin %}<br><small>Admin</small>{% endif %}</td>
       <td>{{ "Aktiv" if row.user.is_active else "Gesperrt" }}</td>
-      <td>{{ row.apps }}</td><td>{{ row.sessions }}</td>
+      <td>{{ row.apps }}</td><td>{{ row.storage_display }}</td><td>{{ row.sessions }}</td>
       <td><a href="/admin/users/{{ row.user.id }}">Öffnen</a></td>
-    </tr>{% else %}<tr><td colspan="5">Keine Benutzer vorhanden.</td></tr>{% endfor %}</tbody>
+    </tr>{% else %}<tr><td colspan="6">Keine Benutzer vorhanden.</td></tr>{% endfor %}</tbody>
   </table></div>
 {% endblock %}
