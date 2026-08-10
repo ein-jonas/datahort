@@ -428,6 +428,49 @@ def revoke_grant_page(
     )
 
 
+@router.get("/apps/{app_id}/grants/{grant_id}/activate", response_class=HTMLResponse)
+def activate_grant_page(
+    app_id: str,
+    grant_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+) -> HTMLResponse:
+    app, grant = _app_grant_or_404(db, app_id, grant_id)
+    return _render(
+        request,
+        db,
+        settings,
+        identity,
+        "admin/grant-confirm.html",
+        app=app,
+        grant=grant,
+        action="activate",
+    )
+
+
+@router.post("/apps/{app_id}/grants/{grant_id}/activate")
+def activate_grant(
+    app_id: str,
+    grant_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+    csrf_token: Annotated[str, Form()],
+) -> RedirectResponse:
+    _verify_csrf(request, db, settings, identity, csrf_token)
+    _, grant = _app_grant_or_404(db, app_id, grant_id)
+    grant.revoked_at = None
+    for credential in db.scalars(
+        select(GrantCredential).where(GrantCredential.grant_id == grant.id)
+    ):
+        credential.revoked_at = None
+    db.commit()
+    return _redirect(f"/admin/apps/{app_id}", "Freigabe wurde aktiviert.")
+
+
 @router.get("/apps/{app_id}/grants/{grant_id}/delete", response_class=HTMLResponse)
 def delete_grant_page(
     app_id: str,

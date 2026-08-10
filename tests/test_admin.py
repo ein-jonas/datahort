@@ -364,7 +364,32 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
     assert revoked.status_code == 303
     revoked_app = client.get(f"/admin/apps/{app_id}")
     assert "Widerrufen" in revoked_app.text
+    assert ">Aktivieren</a>" in revoked_app.text
     assert ">Löschen</a>" in revoked_app.text
+    original_token_headers = {
+        "Authorization": f"Bearer {grant['credential']}",
+        "Origin": "https://notetool.xyz",
+    }
+    assert (
+        client.get(f"/api/v1/apps/{app_id}", headers=original_token_headers).status_code
+        == 401
+    )
+
+    activate_page = client.get(
+        f"/admin/apps/{app_id}/grants/{grant['grant_id']}/activate"
+    )
+    assert activate_page.status_code == 200
+    assert "zuvor widerrufene Tokens werden wieder aktiviert" in activate_page.text
+    activated = client.post(
+        f"/admin/apps/{app_id}/grants/{grant['grant_id']}/activate",
+        data={"csrf_token": csrf_token},
+        follow_redirects=False,
+    )
+    assert activated.status_code == 303
+    assert (
+        client.get(f"/api/v1/apps/{app_id}", headers=original_token_headers).status_code
+        == 200
+    )
 
     delete_page = client.get(f"/admin/apps/{app_id}/grants/{grant['grant_id']}/delete")
     assert delete_page.status_code == 200

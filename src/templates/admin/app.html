@@ -15,7 +15,7 @@
   </tbody></table></div>
   <h2>Freigabe</h2>
   <div class="overflow-auto"><table class="striped"><thead><tr><th>Verbindung</th><th>Zugriff</th><th>Maximaler Speicher</th><th>Status</th><th></th></tr></thead><tbody>
-  {% for grant in grants %}<tr><td>{{ grant.app_name }}<br><small>{{ grant.app_url }}</small></td><td>{{ grant.access_mode.value }}</td><td>{{ grant_storage[grant.id] }}</td><td>{{ "Widerrufen" if grant.revoked_at else "Aktiv" }}</td><td class="actions">{% if not grant.revoked_at %}<a href="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/edit">Bearbeiten</a><a href="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/revoke">Widerrufen</a>{% endif %}<a href="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/delete">Löschen</a></td></tr>{% else %}<tr><td colspan="5">Keine Freigabe.</td></tr>{% endfor %}
+  {% for grant in grants %}<tr><td>{{ grant.app_name }}<br><small>{{ grant.app_url }}</small></td><td>{{ grant.access_mode.value }}</td><td>{{ grant_storage[grant.id] }}</td><td>{{ "Widerrufen" if grant.revoked_at else "Aktiv" }}</td><td class="actions">{% if grant.revoked_at %}<a href="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/activate">Aktivieren</a>{% else %}<a href="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/edit">Bearbeiten</a><a href="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/revoke">Widerrufen</a>{% endif %}<a href="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/delete">Löschen</a></td></tr>{% else %}<tr><td colspan="5">Keine Freigabe.</td></tr>{% endfor %}
   </tbody></table></div>
   <h2>Origin-Berechtigungen</h2>
   <div class="overflow-auto"><table class="striped"><thead><tr><th>Origin</th><th>DB</th><th>Files</th><th></th></tr></thead><tbody>
