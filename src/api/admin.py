@@ -294,6 +294,14 @@ def app_detail(
     if app is None:
         raise HTTPException(status_code=404, detail="App not found")
     owner = db.get(User, app.owner_id)
+    active_storage_bytes = int(
+        db.scalar(
+            select(func.coalesce(func.sum(File.size_bytes), 0)).where(
+                File.app_id == app.id, File.deleted_at.is_(None)
+            )
+        )
+        or 0
+    )
     return _render(
         request,
         db,
@@ -326,11 +334,7 @@ def app_detail(
             )
         ),
         file_count=_count(db, File, File.app_id == app.id, File.deleted_at.is_(None)),
-        storage_bytes=db.scalar(
-            select(func.coalesce(func.sum(File.size_bytes), 0)).where(
-                File.app_id == app.id, File.deleted_at.is_(None)
-            )
-        ),
+        storage_display=_format_bytes(active_storage_bytes),
     )
 
 

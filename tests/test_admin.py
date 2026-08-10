@@ -196,24 +196,32 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
             json={"type": record_type, "attributes": {}},
         )
         assert record.status_code == 201
+    upload = client.post(
+        f"/api/v1/apps/{app_id}/files",
+        headers=headers,
+        files={"upload": ("example.txt", b"hello storage", "text/plain")},
+    )
+    assert upload.status_code == 201
 
     apps = client.get("/admin/apps")
     assert "Notebook" in apps.text
     assert ">Freigaben</a>" not in apps.text
     assert "Origin" in apps.text
     assert "Entries" in apps.text
-    assert "<td>4</td>" in apps.text
+    assert "<td>5</td>" in apps.text
     assert "read/write" in apps.text
     assert "none" in apps.text
     assert "Speicher" in apps.text
     assert "https://notetool.xyz" in apps.text
-    assert "0 B" in apps.text
+    assert "13 B" in apps.text
 
     app = client.get(f"/admin/apps/{app_id}")
     assert "Freigaben und Berechtigungen" in app.text
     assert "<th>Type</th><th>Count</th>" in app.text
     assert "<td>board</td><td>2</td>" in app.text
     assert "<td>note</td><td>1</td>" in app.text
+    assert "<th>Count</th><th>Gesamtgröße</th>" in app.text
+    assert "<tr><td>1</td><td>13 B</td></tr>" in app.text
     assert "db:read, db:write" in app.text
     assert "https://notetool.xyz" in app.text
     assert "Bearbeiten" in app.text
