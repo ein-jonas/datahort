@@ -256,18 +256,22 @@ def apps(
         active_scopes = {
             scope for grant in active_grants for scope in grant.scopes
         }
+        collection_count = _count(db, Collection, Collection.app_id == app.id)
+        record_count = int(
+            db.scalar(
+                select(func.count())
+                .select_from(Record)
+                .join(Collection)
+                .where(Collection.app_id == app.id, Record.deleted_at.is_(None))
+            )
+            or 0
+        )
+        file_count = _count(db, File, File.app_id == app.id, File.deleted_at.is_(None))
         rows.append(
             {
                 "app": app,
                 "owner": owner,
-                "collections": _count(db, Collection, Collection.app_id == app.id),
-                "records": db.scalar(
-                    select(func.count())
-                    .select_from(Record)
-                    .join(Collection)
-                    .where(Collection.app_id == app.id, Record.deleted_at.is_(None))
-                ),
-                "files": _count(db, File, File.app_id == app.id, File.deleted_at.is_(None)),
+                "entries": collection_count + record_count + file_count,
                 "storage_display": _format_bytes(storage_bytes),
                 "origins_display": origins_display,
                 "db_scope": _scope_display(active_scopes, "db"),

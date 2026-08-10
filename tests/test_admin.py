@@ -187,7 +187,7 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
     assert ">Freigaben</a>" not in apps.text
     assert "Origin" in apps.text
     assert "Entries" in apps.text
-    assert "C 0 · R 0 · F 0" in apps.text
+    assert "<td>0</td>" in apps.text
     assert "read/write" in apps.text
     assert "none" in apps.text
     assert "Speicher" in apps.text
