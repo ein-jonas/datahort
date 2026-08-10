@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -360,6 +360,66 @@ def revoke_grant(
     return _redirect(f"/admin/apps/{app_id}", "Freigabe wurde widerrufen.")
 
 
+@router.get("/apps/{app_id}/grants/{grant_id}/edit", response_class=HTMLResponse)
+def edit_grant_page(
+    app_id: str,
+    grant_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+) -> HTMLResponse:
+    app, grant = _app_grant_or_404(db, app_id, grant_id)
+    return _render(
+        request,
+        db,
+        settings,
+        identity,
+        "admin/grant-edit.html",
+        app=app,
+        grant=grant,
+        db_access=_scope_access(grant.scopes, "db"),
+        files_access=_scope_access(grant.scopes, "files"),
+        origins=", ".join(grant.allowed_origins),
+    )
+
+
+@router.post("/apps/{app_id}/grants/{grant_id}/edit")
+def edit_grant(
+    app_id: str,
+    grant_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+    csrf_token: Annotated[str, Form()],
+    db_access: Annotated[str, Form()],
+    files_access: Annotated[str, Form()],
+    allowed_origins: Annotated[str, Form()] = "",
+    max_file_size: Annotated[str, Form()] = "",
+) -> RedirectResponse:
+    _verify_csrf(request, db, settings, identity, csrf_token)
+    _, grant = _app_grant_or_404(db, app_id, grant_id)
+    grant.scopes = _scopes_from_access(db_access, files_access)
+    grant.allowed_origins = [
+        _normalize_origin(value.strip())
+        for value in allowed_origins.split(",")
+        if value.strip()
+    ]
+    if max_file_size.strip():
+        try:
+            parsed_max_file_size = int(max_file_size)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail="Invalid maximum file size") from error
+        if parsed_max_file_size < 1:
+            raise HTTPException(status_code=422, detail="Maximum file size must be positive")
+        grant.max_file_size = parsed_max_file_size
+    else:
+        grant.max_file_size = None
+    db.commit()
+    return _redirect(f"/admin/apps/{app_id}", "Freigabe wurde aktualisiert.")
+
+
 @router.get("/security", response_class=HTMLResponse)
 def security_page(
     request: Request, db: Database, settings: Configuration, identity: AdminIdentity
@@ -519,3 +579,36 @@ def _scope_display(scopes: set[str], resource: str) -> str:
     if can_write:
         return "write"
     return "none"
+
+
+def _scope_access(scopes: list[str], resource: str) -> str:
+    return _scope_display(set(scopes), resource).replace("/", "_")
+
+
+def _scopes_from_access(db_access: str, files_access: str) -> list[str]:
+    scopes: list[str] = []
+    for resource, access in (("db", db_access), ("files", files_access)):
+        if access not in {"none", "read", "write", "read_write"}:
+            raise HTTPException(status_code=422, detail=f"Invalid {resource} access")
+        if access in {"read", "read_write"}:
+            scopes.append(f"{resource}:read")
+        if access in {"write", "read_write"}:
+            scopes.append(f"{resource}:write")
+    return scopes
+
+
+def _normalize_origin(value: str) -> str:
+    parsed = urlparse(value)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise HTTPException(status_code=422, detail=f"Invalid origin: {value}")
+    if parsed.path not in {"", "/"} or parsed.params or parsed.query or parsed.fragment:
+        raise HTTPException(status_code=422, detail=f"Origin must not contain a path: {value}")
+    return f"{parsed.scheme}://{parsed.netloc}"
+
+
+def _app_grant_or_404(db: Session, app_id: str, grant_id: str) -> tuple[App, AppGrant]:
+    app = db.get(App, app_id)
+    grant = db.get(AppGrant, grant_id)
+    if app is None or grant is None or grant.app_id != app.id:
+        raise HTTPException(status_code=404, detail="Grant not found")
+    return app, grant

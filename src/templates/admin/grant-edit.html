@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Freigabe bearbeiten · Datahort Admin{% endblock %}
+{% block content %}
+  <p><a href="/admin/apps/{{ app.id }}">← {{ app.name }}</a></p>
+  <hgroup><h1>Freigabe bearbeiten</h1><p>{{ grant.app_name }} · {{ grant.access_mode.value }}</p></hgroup>
+  <form method="post" action="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/edit">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="grid">
+      <label>DB-Zugriff
+        <select name="db_access">
+          {% for value, label in [('none', 'none'), ('read', 'read'), ('write', 'write'), ('read_write', 'read/write')] %}<option value="{{ value }}" {% if db_access == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Files-Zugriff
+        <select name="files_access">
+          {% for value, label in [('none', 'none'), ('read', 'read'), ('write', 'write'), ('read_write', 'read/write')] %}<option value="{{ value }}" {% if files_access == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <label>Erlaubte Origins, durch Kommas getrennt
+      <input name="allowed_origins" value="{{ origins }}" placeholder="https://notetool.xyz">
+    </label>
+    <label>Maximale Dateigröße in Bytes
+      <input type="number" min="1" name="max_file_size" value="{{ grant.max_file_size or '' }}">
+    </label>
+    <button>Änderungen speichern</button>
+  </form>
+{% endblock %}

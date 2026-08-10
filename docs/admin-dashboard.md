@@ -29,7 +29,7 @@ http://127.0.0.1:8000/auth/login?next_path=/admin
 - Adminrolle und Speicherverbrauch eines Benutzers anzeigen
 - Sitzungen eines Benutzers widerrufen
 - Apps, Collections, Recordzahlen und Speicherverbrauch anzeigen
-- Freigaben, Scopes und Origins direkt bei der jeweiligen App anzeigen und widerrufen
+- Freigaben, Scopes, Origins und Dateilimits direkt bei der jeweiligen App bearbeiten und widerrufen
 - Sicherheitsstatus für Cookies, Debug-Identität, CORS und öffentliche Grants
 
 App- oder Benutzerlöschung und automatische Speicherbereinigung sind bewusst
