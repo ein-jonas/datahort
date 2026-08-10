@@ -100,6 +100,10 @@ class AppGrant(TimestampMixin, Base):
     max_file_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+    __table_args__ = (
+        UniqueConstraint("owner_id", "app_id", name="uq_app_grants_owner_app"),
+    )
+
 
 class GrantCredential(Base):
     __tablename__ = "grant_credentials"

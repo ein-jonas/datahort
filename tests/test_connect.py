@@ -170,6 +170,11 @@ def test_reconnect_reuses_the_existing_app_namespace(client: TestClient) -> None
     second_headers = {"Authorization": f"Bearer {second['credential']}"}
 
     assert second["app_id"] == first["app_id"]
+    assert second["grant_id"] == first["grant_id"]
+    assert client.get(f"/api/v1/apps/{first['app_id']}", headers=first_headers).status_code == 401
+    grants = client.get("/api/v1/grants")
+    assert grants.status_code == 200
+    assert [grant["id"] for grant in grants.json()] == [first["grant_id"]]
     collections = client.get(
         f"/api/v1/apps/{second['app_id']}/collections", headers=second_headers
     )

@@ -37,7 +37,10 @@ Content-Type: application/json
 ```
 
 Der Code kann nur einmal verwendet werden. Der resultierende Grant ist an den
-neu angelegten App-Namensraum und die bestätigten Scopes gebunden.
+App-Namensraum und die bestätigten Scopes gebunden. Pro Benutzer und App gibt
+es genau eine Freigabe. Bei einer erneuten Verbindung werden App-Namensraum und
+Grant wiederverwendet, bisherige Credentials widerrufen und ein neues
+Credential ausgegeben.
 
 ## Zugangsarten
 

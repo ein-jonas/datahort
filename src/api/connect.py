@@ -5,7 +5,7 @@ from urllib.parse import urlencode, urlparse
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from api.dependencies import Identity, get_session_identity
@@ -128,18 +128,33 @@ def approve(
         )
         db.add(app)
         db.flush()
-    grant = AppGrant(
-        owner_id=identity.user_id,
-        app_id=app.id,
-        app_name=connect_request.app_name,
-        app_url=connect_request.app_url,
-        callback_url=connect_request.callback_url,
-        access_mode=access_mode,
-        scopes=approved_scopes,
-        allowed_origins=origins,
-        max_file_size=max_file_size,
+    grant = db.scalar(
+        select(AppGrant).where(
+            AppGrant.owner_id == identity.user_id,
+            AppGrant.app_id == app.id,
+        )
     )
-    db.add(grant)
+    now = datetime.now(UTC)
+    if grant is None:
+        grant = AppGrant(owner_id=identity.user_id, app_id=app.id)
+        db.add(grant)
+    else:
+        for credential in db.scalars(
+            select(GrantCredential).where(
+                GrantCredential.grant_id == grant.id,
+                GrantCredential.revoked_at.is_(None),
+            )
+        ):
+            credential.revoked_at = now
+        db.execute(delete(AuthorizationCode).where(AuthorizationCode.grant_id == grant.id))
+    grant.app_name = connect_request.app_name
+    grant.app_url = connect_request.app_url
+    grant.callback_url = connect_request.callback_url
+    grant.access_mode = access_mode
+    grant.scopes = approved_scopes
+    grant.allowed_origins = origins
+    grant.max_file_size = max_file_size
+    grant.revoked_at = None
     db.flush()
     raw_code = new_secret("dhc")
     db.add(
@@ -151,7 +166,7 @@ def approve(
             expires_at=datetime.now(UTC) + timedelta(minutes=2),
         )
     )
-    connect_request.consumed_at = datetime.now(UTC)
+    connect_request.consumed_at = now
     db.commit()
     return _callback(
         connect_request,
