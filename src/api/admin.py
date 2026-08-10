@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import delete, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from api.dependencies import Identity, get_session_identity
@@ -21,6 +22,7 @@ from models.entities import (
     Collection,
     File,
     GrantCredential,
+    GrantOrigin,
     Record,
     RecordPermission,
     User,
@@ -203,6 +205,7 @@ def delete_user(
 
     db.execute(delete(GrantCredential).where(GrantCredential.grant_id.in_(grant_ids)))
     db.execute(delete(AuthorizationCode).where(AuthorizationCode.grant_id.in_(grant_ids)))
+    db.execute(delete(GrantOrigin).where(GrantOrigin.grant_id.in_(grant_ids)))
     db.execute(
         delete(RecordPermission).where(RecordPermission.record_id.in_(record_ids))
     )
@@ -242,20 +245,28 @@ def apps(
                 )
             )
         )
-        origins = sorted(
-            {
-                origin
-                for grant in active_grants
-                for origin in grant.allowed_origins
-            }
+        grant_ids = [grant.id for grant in active_grants]
+        origin_rules = (
+            list(
+                db.scalars(
+                    select(GrantOrigin).where(GrantOrigin.grant_id.in_(grant_ids))
+                )
+            )
+            if grant_ids
+            else []
         )
-        if active_grants and any(not grant.allowed_origins for grant in active_grants):
-            origins_display = "nicht eingeschränkt"
-        else:
-            origins_display = ", ".join(origins) or "—"
+        origins = sorted(
+            {rule.origin for rule in origin_rules}
+        )
+        origins_display = ", ".join(origins) or "—"
         storage_bytes = _app_storage_bytes(db, app.id)
         active_scopes = {
-            scope for grant in active_grants for scope in grant.scopes
+            scope
+            for scopes in (
+                [rule.scopes for rule in origin_rules]
+                or [grant.scopes for grant in active_grants]
+            )
+            for scope in scopes
         }
         collection_count = _count(db, Collection, Collection.app_id == app.id)
         record_count = int(
@@ -294,6 +305,25 @@ def app_detail(
     if app is None:
         raise HTTPException(status_code=404, detail="App not found")
     owner = db.get(User, app.owner_id)
+    grants = list(
+        db.scalars(
+            select(AppGrant)
+            .where(AppGrant.app_id == app.id)
+            .order_by(AppGrant.created_at.desc())
+        )
+    )
+    active_grant = next((grant for grant in grants if grant.revoked_at is None), None)
+    origin_rules = (
+        list(
+            db.scalars(
+                select(GrantOrigin)
+                .where(GrantOrigin.grant_id == active_grant.id)
+                .order_by(GrantOrigin.origin)
+            )
+        )
+        if active_grant
+        else []
+    )
     active_storage_bytes = int(
         db.scalar(
             select(func.coalesce(func.sum(File.size_bytes), 0)).where(
@@ -326,13 +356,24 @@ def app_detail(
                 .order_by(Record.type)
             )
         ),
-        grants=list(
-            db.scalars(
-                select(AppGrant)
-                .where(AppGrant.app_id == app.id)
-                .order_by(AppGrant.created_at.desc())
+        grants=grants,
+        active_grant=active_grant,
+        grant_storage={
+            grant.id: (
+                _format_bytes(grant.max_storage_bytes)
+                if grant.max_storage_bytes is not None
+                else "unbegrenzt"
             )
-        ),
+            for grant in grants
+        },
+        origin_rows=[
+            {
+                "rule": rule,
+                "db_access": _scope_display(set(rule.scopes), "db"),
+                "files_access": _scope_display(set(rule.scopes), "files"),
+            }
+            for rule in origin_rules
+        ],
         file_count=_count(db, File, File.app_id == app.id, File.deleted_at.is_(None)),
         storage_display=_format_bytes(active_storage_bytes),
     )
@@ -383,10 +424,7 @@ def edit_grant_page(
         "admin/grant-edit.html",
         app=app,
         grant=grant,
-        db_access=_scope_access(grant.scopes, "db"),
-        files_access=_scope_access(grant.scopes, "files"),
-        origins=", ".join(grant.allowed_origins),
-        max_file_size_mb=_bytes_as_mb(grant.max_file_size),
+        max_storage_mb=_bytes_as_mb(grant.max_storage_bytes),
     )
 
 
@@ -399,33 +437,133 @@ def edit_grant(
     settings: Configuration,
     identity: AdminIdentity,
     csrf_token: Annotated[str, Form()],
-    db_access: Annotated[str, Form()],
-    files_access: Annotated[str, Form()],
-    allowed_origins: Annotated[str, Form()] = "",
-    max_file_size_mb: Annotated[str, Form()] = "",
+    max_storage_mb: Annotated[str, Form()] = "",
 ) -> RedirectResponse:
     _verify_csrf(request, db, settings, identity, csrf_token)
     _, grant = _app_grant_or_404(db, app_id, grant_id)
-    grant.scopes = _scopes_from_access(db_access, files_access)
-    grant.allowed_origins = [
-        _normalize_origin(value.strip())
-        for value in allowed_origins.split(",")
-        if value.strip()
-    ]
-    if max_file_size_mb.strip():
+    if max_storage_mb.strip():
         try:
-            parsed_mb = Decimal(max_file_size_mb)
+            parsed_mb = Decimal(max_storage_mb)
         except InvalidOperation as error:
             raise HTTPException(status_code=422, detail="Invalid maximum file size") from error
         if not parsed_mb.is_finite() or parsed_mb <= 0:
             raise HTTPException(status_code=422, detail="Maximum file size must be positive")
-        grant.max_file_size = int(
+        grant.max_storage_bytes = int(
             (parsed_mb * 1024 * 1024).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
         )
     else:
-        grant.max_file_size = None
+        grant.max_storage_bytes = None
     db.commit()
     return _redirect(f"/admin/apps/{app_id}", "Freigabe wurde aktualisiert.")
+
+
+@router.post("/apps/{app_id}/grants/{grant_id}/origins")
+def add_grant_origin(
+    app_id: str,
+    grant_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+    csrf_token: Annotated[str, Form()],
+    origin: Annotated[str, Form()],
+    db_access: Annotated[str, Form()],
+    files_access: Annotated[str, Form()],
+) -> RedirectResponse:
+    _verify_csrf(request, db, settings, identity, csrf_token)
+    _, grant = _app_grant_or_404(db, app_id, grant_id)
+    normalized_origin = _normalize_origin(origin.strip())
+    if db.scalar(
+        select(GrantOrigin.id).where(
+            GrantOrigin.grant_id == grant.id,
+            GrantOrigin.origin == normalized_origin,
+        )
+    ):
+        raise HTTPException(status_code=409, detail="Origin already exists")
+    db.add(
+        GrantOrigin(
+            grant_id=grant.id,
+            origin=normalized_origin,
+            scopes=_scopes_from_access(db_access, files_access),
+        )
+    )
+    db.commit()
+    return _redirect(f"/admin/apps/{app_id}", "Origin wurde hinzugefügt.")
+
+
+@router.get(
+    "/apps/{app_id}/grants/{grant_id}/origins/{origin_id}/edit",
+    response_class=HTMLResponse,
+)
+def edit_grant_origin_page(
+    app_id: str,
+    grant_id: str,
+    origin_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+) -> HTMLResponse:
+    app, grant = _app_grant_or_404(db, app_id, grant_id)
+    origin_rule = _origin_rule_or_404(db, grant.id, origin_id)
+    return _render(
+        request,
+        db,
+        settings,
+        identity,
+        "admin/origin-edit.html",
+        app=app,
+        grant=grant,
+        origin_rule=origin_rule,
+        db_access=_scope_access(origin_rule.scopes, "db"),
+        files_access=_scope_access(origin_rule.scopes, "files"),
+    )
+
+
+@router.post("/apps/{app_id}/grants/{grant_id}/origins/{origin_id}/edit")
+def edit_grant_origin(
+    app_id: str,
+    grant_id: str,
+    origin_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+    csrf_token: Annotated[str, Form()],
+    origin: Annotated[str, Form()],
+    db_access: Annotated[str, Form()],
+    files_access: Annotated[str, Form()],
+) -> RedirectResponse:
+    _verify_csrf(request, db, settings, identity, csrf_token)
+    _, grant = _app_grant_or_404(db, app_id, grant_id)
+    origin_rule = _origin_rule_or_404(db, grant.id, origin_id)
+    origin_rule.origin = _normalize_origin(origin.strip())
+    origin_rule.scopes = _scopes_from_access(db_access, files_access)
+    try:
+        db.commit()
+    except IntegrityError as error:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Origin already exists") from error
+    return _redirect(f"/admin/apps/{app_id}", "Origin wurde aktualisiert.")
+
+
+@router.post("/apps/{app_id}/grants/{grant_id}/origins/{origin_id}/delete")
+def delete_grant_origin(
+    app_id: str,
+    grant_id: str,
+    origin_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+    csrf_token: Annotated[str, Form()],
+) -> RedirectResponse:
+    _verify_csrf(request, db, settings, identity, csrf_token)
+    _, grant = _app_grant_or_404(db, app_id, grant_id)
+    origin_rule = _origin_rule_or_404(db, grant.id, origin_id)
+    db.delete(origin_rule)
+    db.commit()
+    return _redirect(f"/admin/apps/{app_id}", "Origin wurde entfernt.")
 
 
 @router.get("/security", response_class=HTMLResponse)
@@ -620,6 +758,18 @@ def _app_grant_or_404(db: Session, app_id: str, grant_id: str) -> tuple[App, App
     if app is None or grant is None or grant.app_id != app.id:
         raise HTTPException(status_code=404, detail="Grant not found")
     return app, grant
+
+
+def _origin_rule_or_404(db: Session, grant_id: str, origin_id: str) -> GrantOrigin:
+    origin_rule = db.scalar(
+        select(GrantOrigin).where(
+            GrantOrigin.id == origin_id,
+            GrantOrigin.grant_id == grant_id,
+        )
+    )
+    if origin_rule is None:
+        raise HTTPException(status_code=404, detail="Origin rule not found")
+    return origin_rule
 
 
 def _bytes_as_mb(size: int | None) -> str:

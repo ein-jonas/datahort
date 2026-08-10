@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Origin bearbeiten · Datahort Admin{% endblock %}
+{% block content %}
+  <p><a href="/admin/apps/{{ app.id }}">← {{ app.name }}</a></p>
+  <hgroup><h1>Origin bearbeiten</h1><p>Eigene DB- und Files-Rechte für diese Browser-Origin.</p></hgroup>
+  <form method="post" action="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/origins/{{ origin_rule.id }}/edit">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Origin
+      <input name="origin" value="{{ origin_rule.origin }}" required>
+    </label>
+    <div class="grid">
+      <label>DB-Zugriff
+        <select name="db_access">
+          {% for value, label in [('none', 'none'), ('read', 'read'), ('write', 'write'), ('read_write', 'read/write')] %}<option value="{{ value }}" {% if db_access == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Files-Zugriff
+        <select name="files_access">
+          {% for value, label in [('none', 'none'), ('read', 'read'), ('write', 'write'), ('read_write', 'read/write')] %}<option value="{{ value }}" {% if files_access == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <button>Änderungen speichern</button>
+  </form>
+{% endblock %}

@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -41,7 +42,6 @@ def create_grant(client: TestClient) -> dict[str, str]:
             "decision": "approve",
             "access_mode": "app_token",
             "scopes": ["db:read", "db:write"],
-            "allowed_origins": "https://notetool.xyz",
         },
         follow_redirects=False,
     )
@@ -216,13 +216,13 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
     assert "13 B" in apps.text
 
     app = client.get(f"/admin/apps/{app_id}")
-    assert "Freigaben und Berechtigungen" in app.text
+    assert "Origin-Berechtigungen" in app.text
     assert "<th>Type</th><th>Count</th>" in app.text
     assert "<td>board</td><td>2</td>" in app.text
     assert "<td>note</td><td>1</td>" in app.text
     assert "<th>Count</th><th>Gesamtgröße</th>" in app.text
     assert "<tr><td>1</td><td>13 B</td></tr>" in app.text
-    assert "db:read, db:write" in app.text
+    assert "<td>read/write</td>" in app.text
     assert "https://notetool.xyz" in app.text
     assert "Bearbeiten" in app.text
 
@@ -234,22 +234,54 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
         f"/admin/apps/{app_id}/grants/{grant['grant_id']}/edit",
         data={
             "csrf_token": csrf_token,
-            "db_access": "read",
-            "files_access": "write",
-            "allowed_origins": "https://changed.example",
-            "max_file_size_mb": "2.5",
+            "max_storage_mb": "2.5",
         },
         follow_redirects=False,
     )
     assert edited.status_code == 303
     updated_app = client.get(f"/admin/apps/{app_id}")
-    assert "db:read, files:write" in updated_app.text
-    assert "https://changed.example" in updated_app.text
+    assert "2.5 MB" in updated_app.text
     updated_edit_page = client.get(
         f"/admin/apps/{app_id}/grants/{grant['grant_id']}/edit"
     )
-    assert "Maximale Dateigröße in MB" in updated_edit_page.text
+    assert "Maximaler Speicher für den App-Datenbereich in MB" in updated_edit_page.text
     assert 'value="2.5"' in updated_edit_page.text
+
+    added_origin = client.post(
+        f"/admin/apps/{app_id}/grants/{grant['grant_id']}/origins",
+        data={
+            "csrf_token": csrf_token,
+            "origin": "https://changed.example",
+            "db_access": "read",
+            "files_access": "write",
+        },
+        follow_redirects=False,
+    )
+    assert added_origin.status_code == 303
+    origins_page = client.get(f"/admin/apps/{app_id}")
+    assert "Origin-Berechtigungen" in origins_page.text
+    assert "https://changed.example" in origins_page.text
+    assert "https://notetool.xyz" in origins_page.text
+    changed_origin_match = re.search(
+        r"https://changed\.example.*?/origins/([^/]+)/edit", origins_page.text, re.DOTALL
+    )
+    assert changed_origin_match is not None
+    changed_origin_id = changed_origin_match.group(1)
+    origin_edit_page = client.get(
+        f"/admin/apps/{app_id}/grants/{grant['grant_id']}/origins/{changed_origin_id}/edit"
+    )
+    assert "Origin bearbeiten" in origin_edit_page.text
+    changed_rule = client.post(
+        f"/admin/apps/{app_id}/grants/{grant['grant_id']}/origins/{changed_origin_id}/edit",
+        data={
+            "csrf_token": csrf_token,
+            "origin": "https://changed.example",
+            "db_access": "read",
+            "files_access": "none",
+        },
+        follow_redirects=False,
+    )
+    assert changed_rule.status_code == 303
     token_headers = {
         "Authorization": f"Bearer {grant['credential']}",
         "Origin": "https://changed.example",
@@ -258,7 +290,7 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
     assert (
         client.get(
             f"/api/v1/apps/{app_id}",
-            headers={**token_headers, "Origin": "https://notetool.xyz"},
+            headers={**token_headers, "Origin": "https://evil.example"},
         ).status_code
         == 403
     )
@@ -270,6 +302,40 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
         ).status_code
         == 403
     )
+
+    files_enabled = client.post(
+        f"/admin/apps/{app_id}/grants/{grant['grant_id']}/origins/{changed_origin_id}/edit",
+        data={
+            "csrf_token": csrf_token,
+            "origin": "https://changed.example",
+            "db_access": "read",
+            "files_access": "write",
+        },
+        follow_redirects=False,
+    )
+    assert files_enabled.status_code == 303
+
+    quota_update = client.post(
+        f"/admin/apps/{app_id}/grants/{grant['grant_id']}/edit",
+        data={"csrf_token": csrf_token, "max_storage_mb": "0.00001"},
+        follow_redirects=False,
+    )
+    assert quota_update.status_code == 303
+    quota_exceeded = client.post(
+        f"/api/v1/apps/{app_id}/files",
+        headers=token_headers,
+        files={"upload": ("too-much.txt", b"x", "text/plain")},
+    )
+    assert quota_exceeded.status_code == 413
+
+    deleted_origin = client.post(
+        f"/admin/apps/{app_id}/grants/{grant['grant_id']}/origins/{changed_origin_id}/delete",
+        data={"csrf_token": csrf_token},
+        follow_redirects=False,
+    )
+    assert deleted_origin.status_code == 303
+    assert "https://changed.example" not in client.get(f"/admin/apps/{app_id}").text
+    assert client.get(f"/api/v1/apps/{app_id}", headers=token_headers).status_code == 403
 
     wrong_app = client.post(
         f"/admin/apps/not-the-app/grants/{grant['grant_id']}/revoke",
