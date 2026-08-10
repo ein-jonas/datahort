@@ -6,7 +6,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from api.dependencies import Identity, get_session_identity
@@ -16,10 +16,12 @@ from models.entities import (
     AccessMode,
     App,
     AppGrant,
+    AuthorizationCode,
     Collection,
     File,
     GrantCredential,
     Record,
+    RecordPermission,
     User,
     UserSession,
 )
@@ -81,10 +83,8 @@ def users(
         rows.append(
             {
                 "user": user,
-                "is_admin": user.is_admin
-                or user.username.lower() in {value.lower() for value in settings.admin_users},
+                "is_admin": _is_admin(user, settings),
                 "apps": _count(db, App, App.owner_id == user.id),
-                "grants": _count(db, AppGrant, AppGrant.owner_id == user.id),
                 "sessions": _count(
                     db,
                     UserSession,
@@ -105,6 +105,12 @@ def user_detail(
     identity: AdminIdentity,
 ) -> HTMLResponse:
     user = _user_or_404(db, user_id)
+    storage_bytes = int(
+        db.scalar(
+            select(func.coalesce(func.sum(File.size_bytes), 0)).where(File.owner_id == user.id)
+        )
+        or 0
+    )
     return _render(
         request,
         db,
@@ -112,14 +118,11 @@ def user_detail(
         identity,
         "admin/user.html",
         selected_user=user,
+        selected_user_is_admin=_is_admin(user, settings),
+        storage_bytes=storage_bytes,
+        storage_display=_format_bytes(storage_bytes),
+        file_count=_count(db, File, File.owner_id == user.id),
         apps=list(db.scalars(select(App).where(App.owner_id == user.id).order_by(App.name))),
-        grants=list(
-            db.scalars(
-                select(AppGrant)
-                .where(AppGrant.owner_id == user.id)
-                .order_by(AppGrant.created_at.desc())
-            )
-        ),
         sessions=list(
             db.scalars(
                 select(UserSession)
@@ -165,6 +168,66 @@ def revoke_user_sessions(
     _revoke_sessions(db, user.id)
     db.commit()
     return _redirect(f"/admin/users/{user.id}", "Alle Sitzungen wurden widerrufen.")
+
+
+@router.post("/users/{user_id}/delete")
+def delete_user(
+    user_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+    csrf_token: Annotated[str, Form()],
+    confirmation: Annotated[str, Form()],
+) -> RedirectResponse:
+    _verify_csrf(request, db, settings, identity, csrf_token)
+    user = _user_or_404(db, user_id)
+    if user.id == identity.user_id:
+        raise HTTPException(status_code=422, detail="You cannot delete your own account")
+    if confirmation.strip().lower() != user.username.lower():
+        raise HTTPException(status_code=422, detail="Username confirmation does not match")
+
+    app_ids = select(App.id).where(App.owner_id == user.id)
+    storage_names = list(
+        db.scalars(
+            select(File.storage_name).where(
+                or_(File.owner_id == user.id, File.app_id.in_(app_ids))
+            )
+        )
+    )
+    collection_ids = select(Collection.id).where(Collection.app_id.in_(app_ids))
+    record_ids = select(Record.id).where(
+        or_(Record.owner_id == user.id, Record.collection_id.in_(collection_ids))
+    )
+    grant_ids = select(AppGrant.id).where(
+        or_(AppGrant.owner_id == user.id, AppGrant.app_id.in_(app_ids))
+    )
+
+    db.execute(delete(GrantCredential).where(GrantCredential.grant_id.in_(grant_ids)))
+    db.execute(delete(AuthorizationCode).where(AuthorizationCode.grant_id.in_(grant_ids)))
+    db.execute(
+        delete(RecordPermission).where(RecordPermission.record_id.in_(record_ids))
+    )
+    db.execute(delete(File).where(or_(File.owner_id == user.id, File.app_id.in_(app_ids))))
+    db.execute(
+        delete(Record).where(
+            or_(Record.owner_id == user.id, Record.collection_id.in_(collection_ids))
+        )
+    )
+    db.execute(
+        delete(AppGrant).where(
+            or_(AppGrant.owner_id == user.id, AppGrant.app_id.in_(app_ids))
+        )
+    )
+    db.execute(delete(Collection).where(Collection.app_id.in_(app_ids)))
+    db.execute(delete(App).where(App.owner_id == user.id))
+    db.delete(user)
+    db.commit()
+
+    for storage_name in storage_names:
+        if Path(storage_name).name == storage_name:
+            (settings.file_storage_path / storage_name).unlink(missing_ok=True)
+    return _redirect("/admin/users", "Benutzer und zugehörige Daten wurden gelöscht.")
 
 
 @router.get("/apps", response_class=HTMLResponse)
@@ -373,3 +436,18 @@ def _revoke_sessions(db: Session, user_id: str) -> None:
 
 def _redirect(path: str, message: str) -> RedirectResponse:
     return RedirectResponse(f"{path}?message={quote(message)}", status_code=303)
+
+
+def _is_admin(user: User, settings: Settings) -> bool:
+    return user.is_admin or user.username.lower() in {
+        value.lower() for value in settings.admin_users
+    }
+
+
+def _format_bytes(size: int) -> str:
+    value = float(size)
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if value < 1024 or unit == "TB":
+            return f"{int(value)} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1024
+    return f"{size} B"

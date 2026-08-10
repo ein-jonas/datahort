@@ -13,17 +13,30 @@
         </button>
       </form>
     </article>
+    <article><h2>Rolle</h2><p>{{ "Administrator" if selected_user_is_admin else "Benutzer" }}</p>
+      {% if selected_user_is_admin %}<small>Dieser Benutzer besitzt Adminrechte.</small>{% endif %}
+    </article>
     <article><h2>Sitzungen</h2><p>{{ sessions|length }} insgesamt</p>
       <form method="post" action="/admin/users/{{ selected_user.id }}/sessions/revoke">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <button class="secondary">Alle Sitzungen abmelden</button>
       </form>
     </article>
+    <article><h2>Speicher</h2><p>{{ storage_display }}</p><small>{{ file_count }} {{ "Datei" if file_count == 1 else "Dateien" }} · {{ storage_bytes }} Bytes</small></article>
   </div>
   <h2>Apps</h2>
   <ul>{% for app in apps %}<li><a href="/admin/apps/{{ app.id }}">{{ app.name }}</a> <small>{{ app.slug }}</small></li>{% else %}<li>Keine Apps.</li>{% endfor %}</ul>
-  <h2>Freigaben</h2>
-  <div class="overflow-auto"><table><thead><tr><th>App</th><th>Modus</th><th>Scopes</th><th>Status</th></tr></thead><tbody>
-  {% for grant in grants %}<tr><td>{{ grant.app_name }}</td><td>{{ grant.access_mode.value }}</td><td>{{ grant.scopes|join(', ') }}</td><td>{{ "Widerrufen" if grant.revoked_at else "Aktiv" }}</td></tr>{% else %}<tr><td colspan="4">Keine Freigaben.</td></tr>{% endfor %}
-  </tbody></table></div>
+  {% if selected_user.id != identity.user_id %}
+  <article>
+    <h2>Benutzer löschen</h2>
+    <p>Entfernt das Konto dauerhaft einschließlich Apps, Records, Dateien und Sitzungen.</p>
+    <form method="post" action="/admin/users/{{ selected_user.id }}/delete">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label>Zur Bestätigung „{{ selected_user.username }}“ eingeben
+        <input name="confirmation" autocomplete="off" required>
+      </label>
+      <button class="contrast">Benutzer dauerhaft löschen</button>
+    </form>
+  </article>
+  {% endif %}
 {% endblock %}

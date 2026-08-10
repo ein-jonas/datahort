@@ -1,3 +1,4 @@
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from fastapi.testclient import TestClient
@@ -103,6 +104,73 @@ def test_admin_can_block_user_and_revoke_sessions(client: TestClient) -> None:
     assert blocked.status_code == 303
     assert "Benutzerstatus%20aktualisiert" in blocked.headers["location"]
     assert "Gesperrt" in client.get(f"/admin/users/{member_id}").text
+
+
+def test_admin_sees_storage_and_deletes_user_data(
+    client: TestClient, tmp_path: Path
+) -> None:
+    register(client, "admin")
+    member_id = register(client, "member")
+    member_headers = {"X-Datahort-User": member_id}
+    app_response = client.post(
+        "/api/v1/apps",
+        headers=member_headers,
+        json={"slug": "member-app", "name": "Member App"},
+    )
+    assert app_response.status_code == 201
+    app_id = app_response.json()["id"]
+    upload = client.post(
+        f"/api/v1/apps/{app_id}/files",
+        headers=member_headers,
+        files={"upload": ("note.txt", b"hello storage", "text/plain")},
+    )
+    assert upload.status_code == 201
+    stored_files = list((tmp_path / "files").iterdir())
+    assert len(stored_files) == 1
+    stored_file = stored_files[0]
+    assert stored_file.is_file()
+
+    login(client, "admin")
+    detail = client.get(f"/admin/users/{member_id}")
+    assert detail.status_code == 200
+    assert "13 B" in detail.text
+    assert "1 Datei" in detail.text
+    assert "Freigaben" not in detail.text
+
+    csrf_token = client.cookies["datahort_csrf"]
+    mismatch = client.post(
+        f"/admin/users/{member_id}/delete",
+        data={"csrf_token": csrf_token, "confirmation": "wrong"},
+    )
+    assert mismatch.status_code == 422
+
+    deleted = client.post(
+        f"/admin/users/{member_id}/delete",
+        data={"csrf_token": csrf_token, "confirmation": "member"},
+        follow_redirects=False,
+    )
+    assert deleted.status_code == 303
+    assert deleted.headers["location"].startswith("/admin/users?message=")
+    assert client.get(f"/admin/users/{member_id}").status_code == 404
+    assert client.get(f"/admin/apps/{app_id}").status_code == 404
+    assert not stored_file.exists()
+
+
+def test_admin_detail_marks_admin_and_cannot_delete_self(client: TestClient) -> None:
+    admin_id = register(client, "admin")
+    login(client, "admin")
+
+    detail = client.get(f"/admin/users/{admin_id}")
+    assert "Administrator" in detail.text
+    assert "Dieser Benutzer besitzt Adminrechte." in detail.text
+    assert "Benutzer dauerhaft löschen" not in detail.text
+
+    csrf_token = client.cookies["datahort_csrf"]
+    self_delete = client.post(
+        f"/admin/users/{admin_id}/delete",
+        data={"csrf_token": csrf_token, "confirmation": "admin"},
+    )
+    assert self_delete.status_code == 422
 
 
 def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:

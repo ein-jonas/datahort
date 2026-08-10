@@ -25,7 +25,8 @@ http://127.0.0.1:8000/auth/login?next_path=/admin
 ## Funktionen
 
 - Übersicht über Benutzer, Apps, Records, Dateien, Speicher und Sitzungen
-- Benutzer anzeigen, sperren und wieder aktivieren
+- Benutzer anzeigen, sperren, wieder aktivieren und mitsamt ihren Daten löschen
+- Adminrolle und Speicherverbrauch eines Benutzers anzeigen
 - Sitzungen eines Benutzers widerrufen
 - Apps, Collections, Recordzahlen und Speicherverbrauch anzeigen
 - Freigaben, Scopes und Origins direkt bei der jeweiligen App anzeigen und widerrufen
