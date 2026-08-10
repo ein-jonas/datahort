@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
 from fastapi import File as UploadField
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -60,10 +60,22 @@ async def upload_file(
 
     original_name = Path(upload.filename or "file").name
     normalized_path = normalize_logical_path(logical_path or original_name)
-    grant_limit = identity.max_file_size or settings.max_upload_bytes
     storage_name, size, checksum = await store_upload(
-        upload, settings.file_storage_path, min(settings.max_upload_bytes, grant_limit)
+        upload, settings.file_storage_path, settings.max_upload_bytes
     )
+    if identity.max_storage_bytes is not None:
+        used_storage = int(
+            db.scalar(
+                select(func.coalesce(func.sum(File.size_bytes), 0)).where(
+                    File.app_id == app_id,
+                    File.deleted_at.is_(None),
+                )
+            )
+            or 0
+        )
+        if used_storage + size > identity.max_storage_bytes:
+            (settings.file_storage_path / storage_name).unlink(missing_ok=True)
+            raise HTTPException(status_code=413, detail="App storage quota exceeded")
     file = File(
         owner_id=identity.user_id,
         app_id=app_id,

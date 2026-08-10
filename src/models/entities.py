@@ -96,12 +96,32 @@ class AppGrant(TimestampMixin, Base):
         Enum(AccessMode, native_enum=False, length=20), nullable=False
     )
     scopes: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
-    allowed_origins: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
-    max_file_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    max_storage_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    origins: Mapped[list["GrantOrigin"]] = relationship(
+        back_populates="grant", cascade="all, delete-orphan"
+    )
 
     __table_args__ = (
         UniqueConstraint("owner_id", "app_id", name="uq_app_grants_owner_app"),
+    )
+
+
+class GrantOrigin(TimestampMixin, Base):
+    __tablename__ = "grant_origins"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    grant_id: Mapped[str] = mapped_column(
+        ForeignKey("app_grants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    origin: Mapped[str] = mapped_column(String(2048), nullable=False)
+    scopes: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+
+    grant: Mapped[AppGrant] = relationship(back_populates="origins")
+
+    __table_args__ = (
+        UniqueConstraint("grant_id", "origin", name="uq_grant_origins_grant_origin"),
     )
 
 

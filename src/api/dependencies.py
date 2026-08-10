@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from config import Settings, get_settings
 from database import get_db
-from models.entities import AppGrant, GrantCredential, User, UserSession
+from models.entities import AppGrant, GrantCredential, GrantOrigin, User, UserSession
 from services.security import hash_secret
 
 
@@ -22,8 +22,7 @@ class Identity:
     app_id: str | None = None
     grant_id: str | None = None
     scopes: frozenset[str] = frozenset()
-    allowed_origins: tuple[str, ...] = ()
-    max_file_size: int | None = None
+    max_storage_bytes: int | None = None
 
     @property
     def is_owner(self) -> bool:
@@ -61,7 +60,7 @@ def get_identity(
         grant = db.get(AppGrant, credential.grant_id)
         if grant is None or grant.revoked_at is not None:
             raise HTTPException(status_code=401, detail="Grant is no longer active")
-        return _grant_identity(request, grant, "credential")
+        return _grant_identity(request, db, grant, "credential")
 
     session_identity = get_session_identity(request, db, settings)
     if session_identity is not None:
@@ -71,7 +70,7 @@ def get_identity(
         grant = db.get(AppGrant, public_grant)
         if grant is None or grant.access_mode.value != "public" or grant.revoked_at is not None:
             raise HTTPException(status_code=401, detail="Public grant is not active")
-        return _grant_identity(request, grant, "public")
+        return _grant_identity(request, db, grant, "public")
 
     if user_id and settings.allow_development_identity:
         return Identity(user_id=user_id, source="development")
@@ -104,19 +103,26 @@ def get_session_identity(request: Request, db: Session, settings: Settings) -> I
     )
 
 
-def _grant_identity(request: Request, grant: AppGrant, source: str) -> Identity:
+def _grant_identity(request: Request, db: Session, grant: AppGrant, source: str) -> Identity:
     origin = request.headers.get("origin")
-    allowed = tuple(grant.allowed_origins)
-    if origin and allowed and "*" not in allowed and origin not in allowed:
-        raise HTTPException(status_code=403, detail="Origin is not allowed for this grant")
+    scopes = grant.scopes
+    if origin:
+        rule = db.scalar(
+            select(GrantOrigin).where(
+                GrantOrigin.grant_id == grant.id,
+                GrantOrigin.origin == origin,
+            )
+        )
+        if rule is None:
+            raise HTTPException(status_code=403, detail="Origin is not allowed for this grant")
+        scopes = rule.scopes
     return Identity(
         user_id=grant.owner_id,
         source=source,
         app_id=grant.app_id,
         grant_id=grant.id,
-        scopes=frozenset(grant.scopes),
-        allowed_origins=allowed,
-        max_file_size=grant.max_file_size,
+        scopes=frozenset(scopes),
+        max_storage_bytes=grant.max_storage_bytes,
     )
 
 

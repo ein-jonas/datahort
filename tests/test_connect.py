@@ -23,7 +23,7 @@ def authorize(
     client: TestClient,
     access_mode: str = "app_token",
     scopes: list[str] | None = None,
-    allowed_origins: str = "https://notetool.xyz",
+    max_storage_mb: str = "",
 ) -> dict[str, str | list[str] | None]:
     start = client.get(
         "/connect/authorize",
@@ -49,7 +49,7 @@ def authorize(
             "decision": "approve",
             "access_mode": access_mode,
             "scopes": scopes or ["db:read", "db:write"],
-            "allowed_origins": allowed_origins,
+            "max_storage_mb": max_storage_mb,
         },
         follow_redirects=False,
     )
@@ -117,6 +117,34 @@ def test_authorization_code_cannot_be_reused(client: TestClient) -> None:
         },
     )
     assert replay.status_code == 400
+
+
+def test_storage_quota_applies_to_total_app_storage(client: TestClient) -> None:
+    register_and_login(client)
+    result = authorize(
+        client,
+        scopes=["files:read", "files:write"],
+        max_storage_mb="0.00001",
+    )
+    headers = {
+        "Authorization": f"Bearer {result['credential']}",
+        "Origin": "https://notetool.xyz",
+    }
+
+    first = client.post(
+        f"/api/v1/apps/{result['app_id']}/files",
+        headers=headers,
+        files={"upload": ("first.txt", b"123456", "text/plain")},
+    )
+    second = client.post(
+        f"/api/v1/apps/{result['app_id']}/files",
+        headers=headers,
+        files={"upload": ("second.txt", b"12345", "text/plain")},
+    )
+
+    assert first.status_code == 201
+    assert second.status_code == 413
+    assert second.json()["detail"] == "App storage quota exceeded"
 
 
 @pytest.mark.parametrize(("mode", "prefix"), [("app_token", "dhat_"), ("api_key", "dhak_")])

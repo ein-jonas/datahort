@@ -1,5 +1,6 @@
 import html
 from datetime import UTC, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Annotated
 from urllib.parse import urlencode, urlparse
 
@@ -19,6 +20,7 @@ from models.entities import (
     ConnectRequest,
     CredentialType,
     GrantCredential,
+    GrantOrigin,
 )
 from schemas.auth import TokenExchange, TokenResponse
 from schemas.common import validate_slug
@@ -85,9 +87,9 @@ def approve_page(
 <form method=post action="/connect/{request_id}/approve">{checkboxes}
 <label>Zugangsart <select name=access_mode><option value=app_token>App-Token</option>
 <option value=api_key>API-Key</option><option value=public>Öffentlich</option></select></label><br>
-<label>Erlaubte Browser-Origins
-<input name=allowed_origins value="{html.escape(origin)}"></label><br>
-<label>Maximale Dateigröße in Bytes <input type=number min=1 name=max_file_size></label><br>
+<p>Browser-Origin: {html.escape(origin)}</p>
+<label>Maximaler Speicher für diesen Datenbereich in MB
+<input type=number min=0.1 step=0.1 name=max_storage_mb></label><br>
 <button name=decision value=approve>Freigeben</button>
 <button name=decision value=deny>Ablehnen</button>
 </form></main></body></html>"""
@@ -103,8 +105,7 @@ def approve(
     access_mode: Annotated[AccessMode, Form()],
     decision: Annotated[str, Form()],
     scopes: Annotated[list[str] | None, Form()] = None,
-    allowed_origins: Annotated[str, Form()] = "",
-    max_file_size: Annotated[int | None, Form()] = None,
+    max_storage_mb: Annotated[str, Form()] = "",
 ) -> RedirectResponse:
     connect_request = _active_request(db, request_id)
     identity = _optional_session_identity(request, db, settings)
@@ -118,7 +119,7 @@ def approve(
     approved_scopes = _scopes(scopes or [])
     if not set(approved_scopes).issubset(connect_request.requested_scopes):
         raise HTTPException(status_code=422, detail="Unrequested scope")
-    origins = [_origin(value.strip()) for value in allowed_origins.split(",") if value.strip()]
+    app_origin = _origin(connect_request.app_url)
     app = _find_existing_app(db, identity.user_id, connect_request.app_url)
     if app is None:
         app = App(
@@ -152,10 +153,21 @@ def approve(
     grant.callback_url = connect_request.callback_url
     grant.access_mode = access_mode
     grant.scopes = approved_scopes
-    grant.allowed_origins = origins
-    grant.max_file_size = max_file_size
+    grant.max_storage_bytes = _megabytes_as_bytes(max_storage_mb)
     grant.revoked_at = None
     db.flush()
+    origin_rule = db.scalar(
+        select(GrantOrigin).where(
+            GrantOrigin.grant_id == grant.id,
+            GrantOrigin.origin == app_origin,
+        )
+    )
+    if origin_rule is None:
+        db.add(
+            GrantOrigin(grant_id=grant.id, origin=app_origin, scopes=approved_scopes)
+        )
+    else:
+        origin_rule.scopes = approved_scopes
     raw_code = new_secret("dhc")
     db.add(
         AuthorizationCode(
@@ -260,6 +272,18 @@ def _scopes(values: list[str]) -> list[str]:
     if unknown:
         raise HTTPException(status_code=422, detail=f"Unknown scopes: {', '.join(sorted(unknown))}")
     return result
+
+
+def _megabytes_as_bytes(value: str) -> int | None:
+    if not value.strip():
+        return None
+    try:
+        parsed = Decimal(value)
+    except InvalidOperation as error:
+        raise HTTPException(status_code=422, detail="Invalid maximum storage") from error
+    if not parsed.is_finite() or parsed <= 0:
+        raise HTTPException(status_code=422, detail="Maximum storage must be positive")
+    return int((parsed * 1024 * 1024).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 def _next_app_slug(db: Session, owner_id: str, app_url: str) -> str:

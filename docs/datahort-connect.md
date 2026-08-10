@@ -60,18 +60,22 @@ Datahort speichert App-Tokens und API-Keys nur gehasht. Ein verlorenes
 Credential kann nicht erneut angezeigt, sondern nur widerrufen und durch eine
 neue Verbindung ersetzt werden.
 
-## Scopes und Limits
+## Scopes und Speicherlimit
 
 Die verfügbaren Scopes sind `db:read`, `db:write`, `files:read` und
-`files:write`. Ein Grant kann zusätzlich die maximale Uploadgröße einschränken.
-Das globale Serverlimit bleibt immer die Obergrenze.
+`files:write`. Ein Grant kann zusätzlich den gesamten Speicher des zugehörigen
+App-Datenbereichs begrenzen. Beim Upload wird geprüft, ob die Summe der bereits
+gespeicherten Dateien und der neuen Datei dieses Kontingent überschreiten würde.
+Das globale technische Uploadlimit des Servers gilt weiterhin pro Anfrage.
 
 ## CORS
 
-Erlaubte Browser-Origins werden pro Grant geprüft, wenn ein Request einen
-`Origin`-Header enthält. CORS ist eine zusätzliche Browsergrenze und keine
-Authentifizierung. Ein öffentlicher Grant ist daher auch mit eingeschränkter
-CORS-Liste grundsätzlich öffentlich.
+Browser-Origins sind eigene Berechtigungseinträge innerhalb eines Grants. Jede
+Origin kann andere DB- und Files-Scopes besitzen. Requests mit `Origin`-Header
+verwenden ausschließlich die Scopes des passenden Origin-Eintrags; unbekannte
+Origins werden abgewiesen. Requests ohne `Origin`-Header verwenden die
+Grant-Scopes, etwa für CLI- oder Backend-Clients. CORS ist eine zusätzliche
+Browsergrenze und keine Authentifizierung.
 
 ## Freigaben verwalten
 
