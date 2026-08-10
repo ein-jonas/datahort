@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Origin hinzufügen · Datahort Admin{% endblock %}
+{% block content %}
+  <p><a href="/admin/apps/{{ app.id }}">← {{ app.name }}</a></p>
+  <hgroup><h1>Origin hinzufügen</h1><p>Eigene DB- und Files-Rechte für eine weitere Browser-Origin.</p></hgroup>
+  <form method="post" action="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/origins">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Origin <input name="origin" placeholder="https://app.example" required></label>
+    <div class="grid"><label>DB-Zugriff <select name="db_access"><option>none</option><option>read</option><option>write</option><option value="read_write">read/write</option></select></label><label>Files-Zugriff <select name="files_access"><option>none</option><option>read</option><option>write</option><option value="read_write">read/write</option></select></label></div>
+    <button>Origin hinzufügen</button>
+  </form>
+{% endblock %}

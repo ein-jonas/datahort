@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Freigabe bestätigen · Datahort Admin{% endblock %}
+{% block content %}
+  <p><a href="/admin/apps/{{ app.id }}">← {{ app.name }}</a></p>
+  {% if action == 'revoke' %}
+    <h1>Freigabe widerrufen</h1><p>Tokens werden deaktiviert. Die Freigabe bleibt als Verlauf gespeichert.</p>
+    <form method="post" action="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/revoke"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button>Jetzt widerrufen</button></form>
+  {% else %}
+    <h1>Freigabe löschen</h1><p>Freigabe, Tokens und Origin-Regeln werden dauerhaft aus der Datenbank entfernt. App-Daten bleiben erhalten.</p>
+    <form method="post" action="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="contrast">Dauerhaft löschen</button></form>
+  {% endif %}
+{% endblock %}

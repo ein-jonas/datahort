@@ -31,6 +31,8 @@ http://127.0.0.1:8000/auth/login?next_path=/admin
 - Apps, Collections, Recordzahlen und Speicherverbrauch anzeigen
 - Gesamtspeicherlimit direkt bei der jeweiligen App bearbeiten
 - Origins mit jeweils eigenen DB- und Files-Rechten hinzufügen, bearbeiten und entfernen
+- Freigaben widerrufen oder dauerhaft löschen: Widerrufen behält den Verlauf,
+  Löschen entfernt Freigabe, Tokens und Origin-Regeln, aber nicht die App-Daten
 - Sicherheitsstatus für Cookies, Debug-Identität, CORS und öffentliche Grants
 
 App- oder Benutzerlöschung und automatische Speicherbereinigung sind bewusst

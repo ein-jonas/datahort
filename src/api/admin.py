@@ -406,6 +406,70 @@ def revoke_grant(
     return _redirect(f"/admin/apps/{app_id}", "Freigabe wurde widerrufen.")
 
 
+@router.get("/apps/{app_id}/grants/{grant_id}/revoke", response_class=HTMLResponse)
+def revoke_grant_page(
+    app_id: str,
+    grant_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+) -> HTMLResponse:
+    app, grant = _app_grant_or_404(db, app_id, grant_id)
+    return _render(
+        request,
+        db,
+        settings,
+        identity,
+        "admin/grant-confirm.html",
+        app=app,
+        grant=grant,
+        action="revoke",
+    )
+
+
+@router.get("/apps/{app_id}/grants/{grant_id}/delete", response_class=HTMLResponse)
+def delete_grant_page(
+    app_id: str,
+    grant_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+) -> HTMLResponse:
+    app, grant = _app_grant_or_404(db, app_id, grant_id)
+    return _render(
+        request,
+        db,
+        settings,
+        identity,
+        "admin/grant-confirm.html",
+        app=app,
+        grant=grant,
+        action="delete",
+    )
+
+
+@router.post("/apps/{app_id}/grants/{grant_id}/delete")
+def delete_grant(
+    app_id: str,
+    grant_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+    csrf_token: Annotated[str, Form()],
+) -> RedirectResponse:
+    _verify_csrf(request, db, settings, identity, csrf_token)
+    _, grant = _app_grant_or_404(db, app_id, grant_id)
+    db.execute(delete(GrantCredential).where(GrantCredential.grant_id == grant.id))
+    db.execute(delete(AuthorizationCode).where(AuthorizationCode.grant_id == grant.id))
+    db.execute(delete(GrantOrigin).where(GrantOrigin.grant_id == grant.id))
+    db.delete(grant)
+    db.commit()
+    return _redirect(f"/admin/apps/{app_id}", "Freigabe wurde gelöscht.")
+
+
 @router.get("/apps/{app_id}/grants/{grant_id}/edit", response_class=HTMLResponse)
 def edit_grant_page(
     app_id: str,
@@ -491,6 +555,27 @@ def add_grant_origin(
     return _redirect(f"/admin/apps/{app_id}", "Origin wurde hinzugefügt.")
 
 
+@router.get("/apps/{app_id}/grants/{grant_id}/origins/new", response_class=HTMLResponse)
+def add_grant_origin_page(
+    app_id: str,
+    grant_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+) -> HTMLResponse:
+    app, grant = _app_grant_or_404(db, app_id, grant_id)
+    return _render(
+        request,
+        db,
+        settings,
+        identity,
+        "admin/origin-new.html",
+        app=app,
+        grant=grant,
+    )
+
+
 @router.get(
     "/apps/{app_id}/grants/{grant_id}/origins/{origin_id}/edit",
     response_class=HTMLResponse,
@@ -564,6 +649,33 @@ def delete_grant_origin(
     db.delete(origin_rule)
     db.commit()
     return _redirect(f"/admin/apps/{app_id}", "Origin wurde entfernt.")
+
+
+@router.get(
+    "/apps/{app_id}/grants/{grant_id}/origins/{origin_id}/delete",
+    response_class=HTMLResponse,
+)
+def delete_grant_origin_page(
+    app_id: str,
+    grant_id: str,
+    origin_id: str,
+    request: Request,
+    db: Database,
+    settings: Configuration,
+    identity: AdminIdentity,
+) -> HTMLResponse:
+    app, grant = _app_grant_or_404(db, app_id, grant_id)
+    origin_rule = _origin_rule_or_404(db, grant.id, origin_id)
+    return _render(
+        request,
+        db,
+        settings,
+        identity,
+        "admin/origin-confirm.html",
+        app=app,
+        grant=grant,
+        origin_rule=origin_rule,
+    )
 
 
 @router.get("/security", response_class=HTMLResponse)

@@ -15,16 +15,11 @@
   </tbody></table></div>
   <h2>Freigabe</h2>
   <div class="overflow-auto"><table class="striped"><thead><tr><th>Verbindung</th><th>Zugriff</th><th>Maximaler Speicher</th><th>Status</th><th></th></tr></thead><tbody>
-  {% for grant in grants %}<tr><td>{{ grant.app_name }}<br><small>{{ grant.app_url }}</small></td><td>{{ grant.access_mode.value }}</td><td>{{ grant_storage[grant.id] }}</td><td>{{ "Widerrufen" if grant.revoked_at else "Aktiv" }}</td><td>{% if not grant.revoked_at %}<a role="button" href="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/edit">Bearbeiten</a><form method="post" action="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/revoke"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="secondary">Widerrufen</button></form>{% endif %}</td></tr>{% else %}<tr><td colspan="5">Keine Freigabe.</td></tr>{% endfor %}
+  {% for grant in grants %}<tr><td>{{ grant.app_name }}<br><small>{{ grant.app_url }}</small></td><td>{{ grant.access_mode.value }}</td><td>{{ grant_storage[grant.id] }}</td><td>{{ "Widerrufen" if grant.revoked_at else "Aktiv" }}</td><td class="actions">{% if not grant.revoked_at %}<a href="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/edit">Bearbeiten</a><a href="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/revoke">Widerrufen</a>{% endif %}<a href="/admin/apps/{{ app.id }}/grants/{{ grant.id }}/delete">Löschen</a></td></tr>{% else %}<tr><td colspan="5">Keine Freigabe.</td></tr>{% endfor %}
   </tbody></table></div>
   <h2>Origin-Berechtigungen</h2>
   <div class="overflow-auto"><table class="striped"><thead><tr><th>Origin</th><th>DB</th><th>Files</th><th></th></tr></thead><tbody>
-  {% for row in origin_rows %}<tr><td>{{ row.rule.origin }}</td><td>{{ row.db_access }}</td><td>{{ row.files_access }}</td><td><a href="/admin/apps/{{ app.id }}/grants/{{ row.rule.grant_id }}/origins/{{ row.rule.id }}/edit">Bearbeiten</a><form method="post" action="/admin/apps/{{ app.id }}/grants/{{ row.rule.grant_id }}/origins/{{ row.rule.id }}/delete"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="secondary">Entfernen</button></form></td></tr>{% else %}<tr><td colspan="4">Keine Browser-Origin eingetragen.</td></tr>{% endfor %}
+  {% for row in origin_rows %}<tr><td>{{ row.rule.origin }}</td><td>{{ row.db_access }}</td><td>{{ row.files_access }}</td><td class="actions"><a href="/admin/apps/{{ app.id }}/grants/{{ row.rule.grant_id }}/origins/{{ row.rule.id }}/edit">Bearbeiten</a><a href="/admin/apps/{{ app.id }}/grants/{{ row.rule.grant_id }}/origins/{{ row.rule.id }}/delete">Entfernen</a></td></tr>{% else %}<tr><td colspan="4">Keine Browser-Origin eingetragen.</td></tr>{% endfor %}
   </tbody></table></div>
-  {% if active_grant %}<article><h3>Origin hinzufügen</h3><form method="post" action="/admin/apps/{{ app.id }}/grants/{{ active_grant.id }}/origins">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <label>Origin <input name="origin" placeholder="https://app.example" required></label>
-    <div class="grid"><label>DB-Zugriff <select name="db_access"><option>none</option><option>read</option><option>write</option><option value="read_write">read/write</option></select></label><label>Files-Zugriff <select name="files_access"><option>none</option><option>read</option><option>write</option><option value="read_write">read/write</option></select></label></div>
-    <button>Origin hinzufügen</button>
-  </form></article>{% endif %}
+  {% if active_grant %}<p><a href="/admin/apps/{{ app.id }}/grants/{{ active_grant.id }}/origins/new">Origin hinzufügen</a></p>{% endif %}
 {% endblock %}

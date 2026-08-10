@@ -126,6 +126,7 @@ def approve(
             owner_id=identity.user_id,
             slug=_next_app_slug(db, identity.user_id, connect_request.app_url),
             name=connect_request.app_name,
+            source_url=connect_request.app_url,
         )
         db.add(app)
         db.flush()
@@ -299,13 +300,21 @@ def _next_app_slug(db: Session, owner_id: str, app_url: str) -> str:
 
 
 def _find_existing_app(db: Session, owner_id: str, app_url: str) -> App | None:
-    return db.scalar(
+    app = db.scalar(
+        select(App).where(App.owner_id == owner_id, App.source_url == app_url).limit(1)
+    )
+    if app is not None:
+        return app
+    app = db.scalar(
         select(App)
         .join(AppGrant, AppGrant.app_id == App.id)
         .where(AppGrant.owner_id == owner_id, AppGrant.app_url == app_url)
         .order_by(AppGrant.created_at, AppGrant.id)
         .limit(1)
     )
+    if app is not None:
+        app.source_url = app_url
+    return app
 
 
 def _callback(connect_request: ConnectRequest, parameters: dict[str, str]) -> RedirectResponse:

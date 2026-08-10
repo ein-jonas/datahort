@@ -178,6 +178,7 @@ class App(TimestampMixin, Base):
     owner_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     slug: Mapped[str] = mapped_column(String(100), nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
+    source_url: Mapped[str | None] = mapped_column(String(2048), nullable=True)
 
     collections: Mapped[list["Collection"]] = relationship(
         back_populates="app", cascade="all, delete-orphan"

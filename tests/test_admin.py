@@ -247,6 +247,11 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
     assert "Maximaler Speicher für den App-Datenbereich in MB" in updated_edit_page.text
     assert 'value="2.5"' in updated_edit_page.text
 
+    new_origin_page = client.get(
+        f"/admin/apps/{app_id}/grants/{grant['grant_id']}/origins/new"
+    )
+    assert new_origin_page.status_code == 200
+    assert "Origin hinzufügen" in new_origin_page.text
     added_origin = client.post(
         f"/admin/apps/{app_id}/grants/{grant['grant_id']}/origins",
         data={
@@ -328,6 +333,11 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
     )
     assert quota_exceeded.status_code == 413
 
+    delete_origin_page = client.get(
+        f"/admin/apps/{app_id}/grants/{grant['grant_id']}/origins/{changed_origin_id}/delete"
+    )
+    assert delete_origin_page.status_code == 200
+    assert "Origin entfernen" in delete_origin_page.text
     deleted_origin = client.post(
         f"/admin/apps/{app_id}/grants/{grant['grant_id']}/origins/{changed_origin_id}/delete",
         data={"csrf_token": csrf_token},
@@ -343,11 +353,29 @@ def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
     )
     assert wrong_app.status_code == 404
 
+    revoke_page = client.get(f"/admin/apps/{app_id}/grants/{grant['grant_id']}/revoke")
+    assert revoke_page.status_code == 200
+    assert "Die Freigabe bleibt als Verlauf gespeichert." in revoke_page.text
     revoked = client.post(
         f"/admin/apps/{app_id}/grants/{grant['grant_id']}/revoke",
         data={"csrf_token": csrf_token},
         follow_redirects=False,
     )
     assert revoked.status_code == 303
-    assert f"/admin/apps/{app_id}" in revoked.headers["location"]
-    assert "Widerrufen" in client.get(f"/admin/apps/{app_id}").text
+    revoked_app = client.get(f"/admin/apps/{app_id}")
+    assert "Widerrufen" in revoked_app.text
+    assert ">Löschen</a>" in revoked_app.text
+
+    delete_page = client.get(f"/admin/apps/{app_id}/grants/{grant['grant_id']}/delete")
+    assert delete_page.status_code == 200
+    assert "App-Daten bleiben erhalten." in delete_page.text
+    deleted = client.post(
+        f"/admin/apps/{app_id}/grants/{grant['grant_id']}/delete",
+        data={"csrf_token": csrf_token},
+        follow_redirects=False,
+    )
+    assert deleted.status_code == 303
+    assert "Keine Freigabe." in client.get(f"/admin/apps/{app_id}").text
+
+    reconnected = create_grant(client)
+    assert reconnected["app_id"] == app_id
