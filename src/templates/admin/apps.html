@@ -2,7 +2,7 @@
 {% block title %}Apps · Datahort Admin{% endblock %}
 {% block content %}
   <hgroup><h1>Apps</h1><p>Stabile Datenbereiche aller Anwendungen.</p></hgroup>
-  <div class="overflow-auto"><table class="striped"><thead><tr><th>App</th><th>Eigentümer</th><th>Collections</th><th>Records</th><th>Dateien</th><th></th></tr></thead><tbody>
-  {% for row in rows %}<tr><td><strong>{{ row.app.name }}</strong><br><small>{{ row.app.slug }}</small></td><td>{{ row.owner.username if row.owner else row.app.owner_id }}</td><td>{{ row.collections }}</td><td>{{ row.records }}</td><td>{{ row.files }}</td><td><a href="/admin/apps/{{ row.app.id }}">Öffnen</a></td></tr>{% else %}<tr><td colspan="6">Keine Apps vorhanden.</td></tr>{% endfor %}
+  <div class="overflow-auto"><table class="striped"><thead><tr><th>App</th><th>Eigentümer</th><th>Origin</th><th>Collections</th><th>Records</th><th>Dateien</th><th>Speicher</th><th></th></tr></thead><tbody>
+  {% for row in rows %}<tr><td><strong>{{ row.app.name }}</strong><br><small>{{ row.app.slug }}</small></td><td>{{ row.owner.username if row.owner else row.app.owner_id }}</td><td><small>{{ row.origins_display }}</small></td><td>{{ row.collections }}</td><td>{{ row.records }}</td><td>{{ row.files }}</td><td>{{ row.storage_display }}</td><td><a href="/admin/apps/{{ row.app.id }}">Öffnen</a></td></tr>{% else %}<tr><td colspan="8">Keine Apps vorhanden.</td></tr>{% endfor %}
   </tbody></table></div>
 {% endblock %}

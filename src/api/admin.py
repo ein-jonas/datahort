@@ -234,6 +234,25 @@ def apps(
     rows = []
     query = select(App, User).outerjoin(User, User.id == App.owner_id).order_by(App.name)
     for app, owner in db.execute(query):
+        active_grants = list(
+            db.scalars(
+                select(AppGrant).where(
+                    AppGrant.app_id == app.id, AppGrant.revoked_at.is_(None)
+                )
+            )
+        )
+        origins = sorted(
+            {
+                origin
+                for grant in active_grants
+                for origin in grant.allowed_origins
+            }
+        )
+        if active_grants and any(not grant.allowed_origins for grant in active_grants):
+            origins_display = "nicht eingeschränkt"
+        else:
+            origins_display = ", ".join(origins) or "—"
+        storage_bytes = _app_storage_bytes(db, app.id)
         rows.append(
             {
                 "app": app,
@@ -246,6 +265,8 @@ def apps(
                     .where(Collection.app_id == app.id, Record.deleted_at.is_(None))
                 ),
                 "files": _count(db, File, File.app_id == app.id, File.deleted_at.is_(None)),
+                "storage_display": _format_bytes(storage_bytes),
+                "origins_display": origins_display,
             }
         )
     return _render(request, db, settings, identity, "admin/apps.html", rows=rows)
@@ -456,6 +477,15 @@ def _user_storage_bytes(db: Session, user_id: str) -> int:
             select(func.coalesce(func.sum(File.size_bytes), 0)).where(
                 File.owner_id == user_id
             )
+        )
+        or 0
+    )
+
+
+def _app_storage_bytes(db: Session, app_id: str) -> int:
+    return int(
+        db.scalar(
+            select(func.coalesce(func.sum(File.size_bytes), 0)).where(File.app_id == app_id)
         )
         or 0
     )
