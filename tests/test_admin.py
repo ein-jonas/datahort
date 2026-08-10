@@ -178,25 +178,42 @@ def test_admin_detail_marks_admin_and_cannot_delete_self(client: TestClient) -> 
 
 
 def test_admin_manages_grants_on_app_detail(client: TestClient) -> None:
-    register(client, "admin")
+    admin_id = register(client, "admin")
     login(client, "admin")
     grant = create_grant(client)
+    app_id = grant["app_id"]
+    headers = {"X-Datahort-User": admin_id}
+    collection = client.post(
+        f"/api/v1/apps/{app_id}/collections",
+        headers=headers,
+        json={"slug": "entries", "type": "entries", "attributes": {}},
+    )
+    assert collection.status_code == 201
+    for record_type in ("board", "board", "note"):
+        record = client.post(
+            f"/api/v1/apps/{app_id}/collections/entries/records",
+            headers=headers,
+            json={"type": record_type, "attributes": {}},
+        )
+        assert record.status_code == 201
 
     apps = client.get("/admin/apps")
     assert "Notebook" in apps.text
     assert ">Freigaben</a>" not in apps.text
     assert "Origin" in apps.text
     assert "Entries" in apps.text
-    assert "<td>0</td>" in apps.text
+    assert "<td>4</td>" in apps.text
     assert "read/write" in apps.text
     assert "none" in apps.text
     assert "Speicher" in apps.text
     assert "https://notetool.xyz" in apps.text
     assert "0 B" in apps.text
 
-    app_id = grant["app_id"]
     app = client.get(f"/admin/apps/{app_id}")
     assert "Freigaben und Berechtigungen" in app.text
+    assert "<th>Type</th><th>Count</th>" in app.text
+    assert "<td>board</td><td>2</td>" in app.text
+    assert "<td>note</td><td>1</td>" in app.text
     assert "db:read, db:write" in app.text
     assert "https://notetool.xyz" in app.text
 

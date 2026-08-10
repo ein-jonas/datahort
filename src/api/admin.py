@@ -308,6 +308,15 @@ def app_detail(
                 .order_by(Collection.slug)
             )
         ),
+        record_counts=list(
+            db.execute(
+                select(Record.type, func.count())
+                .join(Collection)
+                .where(Collection.app_id == app.id, Record.deleted_at.is_(None))
+                .group_by(Record.type)
+                .order_by(Record.type)
+            )
+        ),
         grants=list(
             db.scalars(
                 select(AppGrant)
